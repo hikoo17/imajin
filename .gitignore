@@ -1,0 +1,41 @@
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Backend
+backend/.env
+backend/venv/
+backend/.venv/
+backend/__pycache__/
+backend/**/*.py[cod]
+vps-monitor/**/__pycache__/
+vps-monitor/**/*.py[cod]
+vps-monitor/.venv/
+
+# Local and production secrets
+.env
+**/.env.local
+**/.env.production
+**/environment
+!vps-monitor/environment.example
+*.p12
+*.pfx
+*.crt
+
+# Runtime data
+*.sqlite
+*.sqlite3
+*.db
+*.log
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Private keys
+*.pem
+*.key
+backend/certs/

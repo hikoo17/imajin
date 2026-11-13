@@ -1,0 +1,12 @@
+[Unit]
+Description=Collect read-only MikroTik metrics every minute
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=1min
+AccuracySec=10s
+Persistent=true
+Unit=vistra-mikrotik-metrics.service
+
+[Install]
+WantedBy=timers.target

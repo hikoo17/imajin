@@ -1,0 +1,22 @@
+[Unit]
+Description=Publish Vistra VPS performance metrics
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=vistra-monitor
+Group=vistra-monitor
+WorkingDirectory=/opt/vistra-security-monitor
+EnvironmentFile=-/etc/vistra-security-monitor/environment
+ExecStart=/opt/vistra-security-monitor/venv/bin/python -m security_monitor --config /etc/vistra-security-monitor/config.json --publish-metrics
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/vistra-security-monitor
+CapabilityBoundingSet=
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

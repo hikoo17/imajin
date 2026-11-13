@@ -1,0 +1,199 @@
+from __future__ import annotations
+
+import os
+import unittest
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+
+import httpx
+from sqlalchemy import delete
+
+os.environ["AWS_IOT_ENABLED"] = "false"
+os.environ["APP_ENV"] = "test"
+os.environ["DATABASE_URL"] = "sqlite+pysqlite:///:memory:"
+os.environ["INITIAL_ADMIN_USERNAME"] = "admin"
+os.environ["INITIAL_ADMIN_PASSWORD"] = "admin-test-password"
+os.environ["INITIAL_EMPLOYEE_USERNAME"] = "pegawai"
+os.environ["INITIAL_EMPLOYEE_PASSWORD"] = "employee-test-password"
+
+from database import SessionLocal
+from main import app
+from models.security import IncidentAuditHistory, SecurityCollectorState, SecurityEvent, SecurityIncident
+
+
+class StubIotRules:
+    def __init__(self) -> None:
+        self.payload = None
+
+    async def publish_security_rules(self, payload):
+        self.payload = payload
+
+
+@asynccontextmanager
+async def security_client(*, role: str = "admin"):
+    async with app.router.lifespan_context(app):
+        with SessionLocal() as db:
+            db.execute(delete(IncidentAuditHistory))
+            db.execute(delete(SecurityEvent))
+            db.execute(delete(SecurityIncident))
+            db.execute(delete(SecurityCollectorState))
+            db.commit()
+        original_iot = app.state.iot
+        stub_iot = StubIotRules()
+        app.state.iot = stub_iot
+        transport = httpx.ASGITransport(app=app)
+        try:
+            async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+                username, password = {
+                    "admin": ("admin", "admin-test-password"),
+                    "pegawai": ("pegawai", "employee-test-password"),
+                }[role]
+                login = await client.post(
+                    "/api/auth/login", json={"username": username, "password": password}
+                )
+                assert login.status_code == 200
+                yield client, stub_iot
+        finally:
+            app.state.iot = original_iot
+
+
+def event_payload() -> dict:
+    return {
+        "schema_version": 2,
+        "kind": "event",
+        "event_uid": "event-security-test-1",
+        "collector_id": "vps-test",
+        "incident_uid": "incident-security-test-1",
+        "rule_id": "ssh-brute-force",
+        "event_type": "ssh_auth_failed",
+        "source": "ssh-journal",
+        "source_ip": "203.0.113.10",
+        "username": "root",
+        "destination_port": 22,
+        "protocol": "tcp",
+        "target_service": "ssh",
+        "severity": "high",
+        "classification": "suspicious",
+        "action": "opened",
+        "description": "Repeated SSH authentication failures",
+        "raw_event": "Failed password=super-secret token=abc123",
+        "metadata": {"auth_method": "password"},
+        "observed_at": "2026-11-11T12:00:00Z",
+    }
+
+
+def incident_payload() -> dict:
+    return {
+        "schema_version": 2,
+        "kind": "incident",
+        "collector_id": "vps-test",
+        "incident_uid": "incident-security-test-1",
+        "rule_id": "ssh-brute-force",
+        "incident_type": "ssh_brute_force",
+        "title": "Repeated SSH authentication failures",
+        "description": "Five failures from one source in five minutes.",
+        "severity": "high",
+        "source_ip": "203.0.113.10",
+        "target_service": "ssh",
+        "destination_port": 22,
+        "occurrences": 5,
+        "detection_state": "active",
+        "first_detected": "2026-11-11T11:58:00Z",
+        "last_detected": "2026-11-11T12:00:00Z",
+        "evidence": [{"event_uid": "event-security-test-1"}],
+        "recommended_action": "Review SSH evidence.",
+        "action": "opened",
+        "active_incidents": 1,
+        "observed_at": "2026-11-11T12:00:00Z",
+    }
+
+
+class SecurityApiTests(unittest.IsolatedAsyncioTestCase):
+    async def test_ingestion_deduplicates_and_admin_can_manage_incident(self) -> None:
+        async with security_client() as (client, _):
+            service = app.state.security_ingestion
+            service.ingest(event_payload())
+            service.ingest(event_payload())
+            service.ingest(incident_payload())
+
+            events = await client.get("/api/security/logs")
+            incidents = await client.get("/api/security/incidents")
+            incident_id = incidents.json()["items"][0]["id"]
+            updated = await client.patch(
+                f"/api/security/incidents/{incident_id}",
+                json={"status": "investigating"},
+            )
+            detail = await client.get(f"/api/security/incidents/{incident_id}")
+
+        self.assertEqual(events.status_code, 200)
+        self.assertEqual(events.json()["total"], 1)
+        self.assertNotIn("super-secret", events.json()["items"][0]["raw_event"])
+        self.assertNotIn("abc123", events.json()["items"][0]["raw_event"])
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.json()["status"], "investigating")
+        self.assertEqual(detail.json()["audits"][0]["action"], "status_changed")
+
+    async def test_collector_health_and_overview_are_database_backed(self) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        current_event = {**event_payload(), "observed_at": now}
+        current_incident = {
+            **incident_payload(),
+            "first_detected": now,
+            "last_detected": now,
+            "observed_at": now,
+        }
+        async with security_client() as (client, _):
+            app.state.security_ingestion.ingest(
+                {
+                    "schema_version": 2,
+                    "kind": "health",
+                    "collector_id": "vps-test",
+                    "status": "running",
+                    "version": "2.0.0",
+                    "started_at": now,
+                    "observed_at": now,
+                    "sources": [{"id": "ssh-journal", "running": True}],
+                    "capabilities": {"cpu_monitoring": True},
+                    "snapshot": {"services": []},
+                    "diagnostics": {},
+                }
+            )
+            app.state.security_ingestion.ingest(current_event)
+            app.state.security_ingestion.ingest(current_incident)
+            health = await client.get("/api/security/health")
+            overview = await client.get("/api/security/overview")
+
+        self.assertEqual(health.status_code, 200)
+        self.assertEqual(health.json()["status"], "ok")
+        self.assertTrue(health.json()["collectors"][0]["online"])
+        self.assertEqual(overview.status_code, 200)
+        self.assertGreaterEqual(overview.json()["failed_ssh_attempts"], 1)
+        self.assertTrue(overview.json()["recent_events"])
+
+    async def test_rule_update_publishes_only_fixed_schema_snapshot(self) -> None:
+        async with security_client() as (client, iot):
+            response = await client.patch(
+                "/api/security/rules/ssh-brute-force",
+                json={"enabled": False, "threshold": 7},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["enabled"])
+        self.assertEqual(iot.payload["action"], "SYNC_RULES")
+        self.assertTrue(all(set(item) == {
+            "id", "enabled", "threshold", "time_window_seconds", "sustained_seconds", "severity"
+        } for item in iot.payload["rules"]))
+
+    async def test_employee_cannot_access_security_endpoints(self) -> None:
+        async with security_client(role="pegawai") as (client, _):
+            overview = await client.get("/api/security/overview")
+            rules = await client.get("/api/security/rules")
+            incidents = await client.get("/api/security/incidents")
+
+        self.assertEqual(overview.status_code, 403)
+        self.assertEqual(rules.status_code, 403)
+        self.assertEqual(incidents.status_code, 403)
+
+
+if __name__ == "__main__":
+    unittest.main()

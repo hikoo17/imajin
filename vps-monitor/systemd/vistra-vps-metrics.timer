@@ -1,0 +1,12 @@
+[Unit]
+Description=Collect and publish Vistra VPS metrics every five minutes
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=5min
+AccuracySec=15s
+Persistent=true
+Unit=vistra-vps-metrics.service
+
+[Install]
+WantedBy=timers.target

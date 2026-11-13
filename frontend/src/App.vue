@@ -1,0 +1,1032 @@
+<script setup>
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { AlertCircle, LoaderCircle, X } from '@lucide/vue'
+import { useConversations } from './composables/useConversations'
+import { useIotDevice } from './composables/useIotDevice'
+import { usePageNavigation } from './composables/usePageNavigation'
+import { useSpeechRecognition } from './composables/useSpeechRecognition'
+import { useSpeechSynthesis } from './composables/useSpeechSynthesis'
+import { useTheme } from './composables/useTheme'
+import { confirmAction } from './utils/sweetAlert'
+import ChatPage from './pages/ChatPage.vue'
+import DevicesPage from './pages/DevicesPage.vue'
+import LoginPage from './pages/LoginPage.vue'
+import NetworkMonitoringPage from './pages/NetworkMonitoringPage.vue'
+import SecurityPage from './pages/SecurityPage.vue'
+import UserManagementPage from './pages/UserManagementPage.vue'
+import VoiceCallPage from './pages/VoiceCallPage.vue'
+import VpsMonitoringPage from './pages/VpsMonitoringPage.vue'
+import {
+  getCurrentUser,
+  getPublicConfig,
+  login as loginRequest,
+  logout as logoutRequest,
+  sendChatStream,
+  submitChatApproval,
+} from './services/api'
+
+const {
+  conversations,
+  activeConversation,
+  activeConversationId,
+  storageError,
+  getConversation,
+  startNewConversation,
+  selectConversation,
+  removeConversation,
+  addMessage,
+  updateMessage,
+  titleFromMessage,
+} = useConversations()
+const { theme, toggleTheme } = useTheme()
+const { currentPage, navigate } = usePageNavigation()
+const {
+  status: iotStatus,
+  vpsMetrics,
+  socketState: iotSocketState,
+  lastError: iotError,
+  resetPending: iotResetPending,
+  deviceOnline: iotDeviceOnline,
+  refreshStatus: refreshIotStatus,
+  refreshVpsMetrics,
+  resetDemo: resetIotDemo,
+  clearError: clearIotError,
+  start: startIot,
+  stop: stopIot,
+} = useIotDevice({ autoStart: false })
+
+const appName = ref('TI Junior App')
+const maxMessageLength = ref(65_536)
+const authState = ref('checking')
+const currentUser = ref(null)
+const authError = ref('')
+const loginPending = ref(false)
+const callActive = ref(false)
+const callMuted = ref(false)
+const callError = ref('')
+const voiceLastResponse = ref('')
+const mobileSidebarOpen = ref(false)
+const sidebarCollapsed = ref(localStorage.getItem('hermes-chat-sidebar-collapsed') === 'true')
+const pendingConversationIds = reactive(new Set())
+const controllers = new Map()
+const processedVoiceSessions = new Set()
+const toast = ref('')
+let toastTimer
+let relistenTimer
+
+const currentTitle = computed(() => activeConversation.value?.title || 'New chat')
+const activeIsLoading = computed(
+  () => activeConversationId.value && pendingConversationIds.has(activeConversationId.value),
+)
+const lastAssistantEntry = computed(() => {
+  const messages = activeConversation.value?.messages || []
+  return [...messages].reverse().find((message) => message.role === 'assistant') || null
+})
+const lastAssistantMessage = computed(() =>
+  lastAssistantEntry.value?.status === 'completed' ? lastAssistantEntry.value.content : '',
+)
+const voiceIsProcessing = computed(() => Boolean(activeIsLoading.value))
+const replayableVoiceResponse = computed(
+  () => voiceLastResponse.value || lastAssistantMessage.value,
+)
+const isAdmin = computed(() => currentUser.value?.role === 'admin')
+
+const {
+  isSupported: ttsSupported,
+  isSpeaking,
+  speechError: ttsSpeechError,
+  speak: speakResponse,
+  stopSpeaking,
+  clearSpeechError: clearTtsError,
+} = useSpeechSynthesis({ language: 'id-ID' })
+
+const {
+  isSupported: voiceRecognitionSupported,
+  isListening,
+  transcript: voiceTranscript,
+  speechError: recognitionSpeechError,
+  startListening,
+  abortListening,
+  clearTranscript,
+  clearSpeechError,
+} = useSpeechRecognition({
+  language: 'id-ID',
+  onFinal: handleVoiceTranscript,
+})
+
+const voiceError = computed(() => recognitionSpeechError.value || callError.value)
+
+function showToast(message, { duration = 5000 } = {}) {
+  toast.value = message
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => {
+    toast.value = ''
+  }, duration)
+}
+
+function newChat() {
+  if (!isAdmin.value) return
+  startNewConversation()
+  mobileSidebarOpen.value = false
+  navigate('chat')
+}
+
+function selectChat(id) {
+  if (!isAdmin.value) return
+  selectConversation(id)
+  mobileSidebarOpen.value = false
+  navigate('chat')
+}
+
+async function deleteChat(id) {
+  const conversation = getConversation(id)
+  if (!conversation) return
+  const confirmed = await confirmAction({
+    title: 'Hapus percakapan?',
+    text: `“${conversation.title}” akan dihapus permanen.`,
+    confirmText: 'Hapus',
+    danger: true,
+  })
+  if (!confirmed) return
+
+  for (const [messageId, entry] of controllers) {
+    if (entry.conversationId === id) {
+      entry.controller.abort()
+      controllers.delete(messageId)
+    }
+  }
+  pendingConversationIds.delete(id)
+  removeConversation(id)
+}
+
+function toggleSidebar() {
+  sidebarCollapsed.value = !sidebarCollapsed.value
+  localStorage.setItem('hermes-chat-sidebar-collapsed', String(sidebarCollapsed.value))
+}
+
+function clearRelistenTimer() {
+  if (relistenTimer) window.clearTimeout(relistenTimer)
+  relistenTimer = null
+}
+
+function openVoicePage() {
+  if (!isAdmin.value) return
+  mobileSidebarOpen.value = false
+  navigate('voice')
+}
+
+function openDevicesPage() {
+  endVoiceCall()
+  mobileSidebarOpen.value = false
+  navigate('iot')
+}
+
+function openVpsPage() {
+  endVoiceCall()
+  mobileSidebarOpen.value = false
+  navigate('vps')
+}
+
+function openNetworkPage() {
+  endVoiceCall()
+  mobileSidebarOpen.value = false
+  navigate('network')
+}
+
+function openUsersPage() {
+  if (!isAdmin.value) return
+  endVoiceCall()
+  mobileSidebarOpen.value = false
+  navigate('users')
+}
+
+function openSecurityPage(section = 'security-overview') {
+  if (!isAdmin.value) return
+  endVoiceCall()
+  mobileSidebarOpen.value = false
+  navigate(section)
+}
+
+function endVoiceCall() {
+  callActive.value = false
+  callMuted.value = false
+  callError.value = ''
+  clearTtsError()
+  clearSpeechError()
+  clearRelistenTimer()
+  abortListening({ clear: true })
+  stopSpeaking()
+}
+
+function openChatPage() {
+  if (!isAdmin.value) {
+    openDevicesPage()
+    return
+  }
+  endVoiceCall()
+  mobileSidebarOpen.value = false
+  navigate('chat')
+}
+
+function abortPendingRequests() {
+  for (const { controller } of controllers.values()) controller.abort()
+  controllers.clear()
+  pendingConversationIds.clear()
+}
+
+function enforcePageAccess() {
+  if (authState.value === 'checking') return
+  if (!currentUser.value) {
+    if (currentPage.value !== 'login') navigate('login')
+    return
+  }
+  if (currentUser.value.role === 'pegawai') {
+    if (!['iot', 'network', 'vps'].includes(currentPage.value)) navigate('iot')
+    return
+  }
+  if (![
+    'chat',
+    'voice',
+    'iot',
+    'network',
+    'vps',
+    'users',
+    'security-overview',
+    'security-threats',
+    'security-incidents',
+    'security-logs',
+  ].includes(currentPage.value)) navigate('iot')
+}
+
+function clearAuthenticatedSession(message = '') {
+  endVoiceCall()
+  abortPendingRequests()
+  stopIot()
+  currentUser.value = null
+  authState.value = 'anonymous'
+  mobileSidebarOpen.value = false
+  if (message) authError.value = message
+  navigate('login')
+}
+
+async function handleLogin(credentials) {
+  if (loginPending.value) return
+  loginPending.value = true
+  authError.value = ''
+  try {
+    const user = await loginRequest(credentials)
+    currentUser.value = user
+    authState.value = 'authenticated'
+    navigate('iot')
+    startIot()
+    refreshMonitoring().catch(() => {})
+  } catch (error) {
+    authError.value = error.message || 'Could not sign in.'
+  } finally {
+    loginPending.value = false
+  }
+}
+
+async function handleLogout() {
+  try {
+    await logoutRequest()
+  } catch (error) {
+    showToast(error.message || 'Logout request failed.')
+  } finally {
+    clearAuthenticatedSession('')
+  }
+}
+
+function handleUnauthorized() {
+  if (authState.value === 'authenticated') {
+    clearAuthenticatedSession('Your session expired. Please sign in again.')
+  }
+}
+
+function beginVoiceListening() {
+  if (!callActive.value || currentPage.value !== 'voice') return false
+  if (voiceIsProcessing.value) return false
+
+  clearRelistenTimer()
+  callMuted.value = false
+  callError.value = ''
+  clearTtsError()
+  clearSpeechError()
+  stopSpeaking()
+  return startListening()
+}
+
+function startVoiceCall() {
+  callError.value = ''
+  clearTtsError()
+  clearSpeechError()
+  if (!voiceRecognitionSupported.value) {
+    callError.value = 'Voice recognition is not supported in this browser. Use Chrome or Edge.'
+    return
+  }
+
+  callActive.value = true
+  callMuted.value = false
+  voiceLastResponse.value = ''
+  clearTranscript()
+  beginVoiceListening()
+}
+
+function queueVoiceListening(delay = 350) {
+  clearRelistenTimer()
+  if (
+    !callActive.value ||
+    callMuted.value ||
+    voiceIsProcessing.value ||
+    voiceError.value ||
+    currentPage.value !== 'voice'
+  ) {
+    return
+  }
+
+  relistenTimer = window.setTimeout(() => {
+    relistenTimer = null
+    if (!isListening.value && !isSpeaking.value && !voiceIsProcessing.value) {
+      beginVoiceListening()
+    }
+  }, delay)
+}
+
+function toggleCallMicrophone() {
+  if (!callActive.value || voiceIsProcessing.value) return
+  if (isListening.value) {
+    callMuted.value = true
+    abortListening()
+    return
+  }
+
+  callMuted.value = false
+  beginVoiceListening()
+}
+
+function stopCallSpeech() {
+  stopSpeaking()
+  if (callActive.value) queueVoiceListening()
+}
+
+function replayLastResponse() {
+  if (!replayableVoiceResponse.value || !ttsSupported.value) return
+  callError.value = ''
+  clearTtsError()
+  clearSpeechError()
+  abortListening()
+  callMuted.value = false
+  speakResponse(replayableVoiceResponse.value, lastAssistantEntry.value?.id || 'iot-response')
+}
+
+function retryVoiceCall() {
+  callError.value = ''
+  clearTtsError()
+  clearSpeechError()
+  if (!callActive.value) {
+    startVoiceCall()
+    return
+  }
+
+  if (lastAssistantEntry.value?.status === 'error') {
+    retryMessage(lastAssistantEntry.value)
+    return
+  }
+  beginVoiceListening()
+}
+
+async function handleVoiceTranscript({ text, sessionId }) {
+  if (!callActive.value || currentPage.value !== 'voice' || processedVoiceSessions.has(sessionId)) return
+  processedVoiceSessions.add(sessionId)
+  if (processedVoiceSessions.size > 50) {
+    processedVoiceSessions.delete(processedVoiceSessions.values().next().value)
+  }
+
+  const submitted = sendMessage(text, { source: 'voice' })
+  if (!submitted) processedVoiceSessions.delete(sessionId)
+}
+
+function historyBefore(conversation, userMessageId) {
+  const index = conversation.messages.findIndex((message) => message.id === userMessageId)
+  if (index < 0) return []
+  return conversation.messages
+    .slice(0, index)
+    .filter(
+      (message) =>
+        message.status === 'completed' &&
+        ['user', 'assistant'].includes(message.role) &&
+        message.content.trim(),
+    )
+    .map(({ role, content }) => ({ role, content }))
+    .slice(-100)
+}
+
+function toolAction(toolName) {
+  const tool = String(toolName || '').toLowerCase()
+  if (tool.includes('web') || tool.includes('search')) return 'Mencari informasi'
+  if (tool.includes('read') || tool.includes('list')) return 'Membaca file'
+  if (tool.includes('write') || tool.includes('edit') || tool.includes('patch')) {
+    return 'Memperbarui file'
+  }
+  if (tool.includes('terminal') || tool.includes('command') || tool.includes('exec')) {
+    return 'Menjalankan perintah'
+  }
+  if (tool.includes('delete') || tool.includes('remove')) return 'Membersihkan file'
+  return 'Menjalankan alat'
+}
+
+function progressLabel(event) {
+  const action = toolAction(event.tool)
+  const detail = event.label && event.label !== event.tool ? `: ${event.label}` : ''
+  return `${action}${detail}`
+}
+
+async function requestReply(
+  conversationId,
+  userMessageId,
+  assistantMessageId,
+  { autoSpeak = false } = {},
+) {
+  const conversation = getConversation(conversationId)
+  const userMessage = conversation?.messages.find((message) => message.id === userMessageId)
+  if (!conversation || !userMessage || pendingConversationIds.has(conversationId)) return
+
+  const controller = new AbortController()
+  controllers.set(assistantMessageId, { conversationId, controller })
+  pendingConversationIds.add(conversationId)
+  let resumeWithoutSpeech = false
+  let finalReply = ''
+  let streamFailure = ''
+  let renderTimer = null
+
+  function flushStreamContent() {
+    if (renderTimer) window.clearTimeout(renderTimer)
+    renderTimer = null
+    if (!finalReply) return
+    updateMessage(conversationId, assistantMessageId, {
+      content: finalReply,
+      status: 'streaming',
+      progress: 'Menyusun jawaban...',
+    })
+  }
+
+  function scheduleContentRender() {
+    if (renderTimer) return
+    renderTimer = window.setTimeout(flushStreamContent, 50)
+  }
+
+  function handleStreamEvent(event) {
+    if (event.type === 'delta') {
+      finalReply += event.content || ''
+      scheduleContentRender()
+      return
+    }
+
+    if (event.type === 'reasoning') {
+      updateMessage(conversationId, assistantMessageId, {
+        progress: 'Sedang menganalisis tugas...',
+      })
+      return
+    }
+
+    if (event.type === 'status') {
+      updateMessage(conversationId, assistantMessageId, {
+        progress: event.message || 'Hermes sedang mengerjakan tugas...',
+      })
+      return
+    }
+
+    if (event.type === 'tool') {
+      const assistant = getConversation(conversationId)?.messages.find(
+        (message) => message.id === assistantMessageId,
+      )
+      const activities = [...(assistant?.activities || [])]
+      const activityId = event.tool_call_id || `${event.tool}-${activities.length}`
+      const existingIndex = activities.findIndex((activity) => activity.id === activityId)
+      const activity = {
+        id: activityId,
+        label: progressLabel(event),
+        status: event.status === 'completed' ? 'completed' : 'running',
+      }
+      if (existingIndex >= 0) activities.splice(existingIndex, 1, activity)
+      else activities.push(activity)
+      updateMessage(conversationId, assistantMessageId, {
+        activities: activities.slice(-6),
+        progress:
+          activity.status === 'completed'
+            ? 'Langkah selesai. Melanjutkan tugas...'
+            : `${activity.label}...`,
+      })
+      return
+    }
+
+    if (event.type === 'approval') {
+      updateMessage(conversationId, assistantMessageId, {
+        progress: 'Menunggu persetujuan untuk tindakan sensitif...',
+        approval: {
+          runId: event.run_id,
+          requestId: event.request_id,
+          executionGeneration: event.execution_generation,
+          command: event.command,
+          choices: event.choices,
+          submitting: false,
+        },
+      })
+      return
+    }
+
+    if (event.type === 'finish' && ['error', 'cancelled'].includes(event.finish_reason)) {
+      streamFailure = event.error || `Hermes stopped with status: ${event.finish_reason}`
+    }
+  }
+
+  try {
+    await sendChatStream({
+      message: userMessage.content,
+      conversationId,
+      requestId: assistantMessageId,
+      history: historyBefore(conversation, userMessageId),
+      signal: controller.signal,
+      onEvent: handleStreamEvent,
+    })
+    flushStreamContent()
+    if (streamFailure) throw new Error(streamFailure)
+    if (!finalReply.trim()) throw new Error('Hermes completed the task without a text response.')
+    updateMessage(conversationId, assistantMessageId, {
+      content: finalReply,
+      status: 'completed',
+      error: null,
+      progress: null,
+      approval: null,
+    })
+    if (autoSpeak && callActive.value && currentPage.value === 'voice') {
+      voiceLastResponse.value = finalReply
+      clearTranscript()
+      await nextTick()
+      resumeWithoutSpeech = !speakResponse(finalReply, assistantMessageId)
+    }
+  } catch (error) {
+    if (error.code === 'ERR_CANCELED') return
+    const message = error.message || 'The response failed. Please try again.'
+    updateMessage(conversationId, assistantMessageId, {
+      content: '',
+      status: 'error',
+      error: message,
+    })
+    if (autoSpeak && callActive.value) callError.value = message
+    showToast(message)
+  } finally {
+    if (renderTimer) window.clearTimeout(renderTimer)
+    controllers.delete(assistantMessageId)
+    pendingConversationIds.delete(conversationId)
+    if (resumeWithoutSpeech) queueVoiceListening()
+  }
+}
+
+function sendMessage(text, { source = 'text' } = {}) {
+  const conversation = activeConversation.value || startNewConversation()
+  if (pendingConversationIds.has(conversation.id)) return false
+  if (isSpeaking.value) stopSpeaking()
+
+  const userMessage = addMessage(conversation.id, {
+    role: 'user',
+    content: text,
+    status: 'completed',
+    inputMode: source,
+  })
+  titleFromMessage(conversation.id, text)
+  const assistantMessage = addMessage(conversation.id, {
+    role: 'assistant',
+    content: '',
+    status: 'loading',
+    inputMode: source,
+    progress: 'Memahami permintaan...',
+    activities: [],
+    approval: null,
+  })
+  requestReply(conversation.id, userMessage.id, assistantMessage.id, {
+    autoSpeak: source === 'voice',
+  })
+  return true
+}
+
+function retryMessage(message) {
+  const conversation = activeConversation.value
+  if (!conversation || pendingConversationIds.has(conversation.id)) return
+  const messageIndex = conversation.messages.findIndex((item) => item.id === message.id)
+  const userMessage = conversation.messages[messageIndex - 1]
+  if (!userMessage || userMessage.role !== 'user') {
+    showToast('The original message is no longer available.')
+    return
+  }
+  updateMessage(conversation.id, message.id, {
+    status: 'loading',
+    error: null,
+    content: '',
+    progress: 'Mencoba kembali tugas...',
+    activities: [],
+    approval: null,
+  })
+  requestReply(conversation.id, userMessage.id, message.id, {
+    autoSpeak: message.inputMode === 'voice',
+  })
+}
+
+async function resetDemoIncident() {
+  const confirmed = await confirmAction({
+    title: 'Reset insiden demo?',
+    text: 'Sistem akan dikembalikan ke NORMAL. Jangan gunakan saat insiden nyata masih berlangsung.',
+    confirmText: 'Reset ke NORMAL',
+  })
+  if (!confirmed) return
+  try {
+    await resetIotDemo()
+    showToast('Reset demo dikirim. Menunggu konfirmasi NORMAL dari monitor VPS.')
+  } catch {
+    // Safe error details are rendered by the monitoring page.
+  }
+}
+
+async function refreshMonitoring() {
+  await Promise.all([refreshIotStatus(), refreshVpsMetrics()])
+}
+
+async function resolveApproval(message, choice) {
+  const approval = message.approval
+  const conversation = activeConversation.value
+  if (!approval || !conversation || approval.submitting) return
+  if (
+    !approval.runId ||
+    !approval.requestId ||
+    !Number.isInteger(approval.executionGeneration)
+  ) {
+    showToast('Hermes returned an incomplete approval request.')
+    return
+  }
+
+  updateMessage(conversation.id, message.id, {
+    approval: { ...approval, submitting: true },
+    progress: choice === 'once' ? 'Mengirim persetujuan...' : 'Menolak tindakan...',
+  })
+  try {
+    await submitChatApproval({
+      runId: approval.runId,
+      requestId: approval.requestId,
+      executionGeneration: approval.executionGeneration,
+      choice,
+    })
+    updateMessage(conversation.id, message.id, {
+      approval: null,
+      progress:
+        choice === 'once'
+          ? 'Disetujui. Hermes melanjutkan pekerjaan...'
+          : 'Tindakan ditolak. Hermes sedang menyesuaikan jawaban...',
+    })
+  } catch (error) {
+    updateMessage(conversation.id, message.id, {
+      approval: { ...approval, submitting: false },
+      progress: 'Persetujuan gagal dikirim. Silakan coba lagi.',
+    })
+    showToast(error.message || 'Could not submit the approval.')
+  }
+}
+
+async function scrollToLatest(behavior = 'smooth') {
+  await nextTick()
+  const element = document.querySelector('[data-message-scroller]')
+  if (element) element.scrollTo({ top: element.scrollHeight, behavior })
+}
+
+watch(
+  () =>
+    activeConversation.value?.messages
+      .map((message) => `${message.id}:${message.status}:${message.content.length}`)
+      .join('|'),
+  () => scrollToLatest(),
+  { flush: 'post' },
+)
+
+watch(activeConversationId, () => scrollToLatest('auto'))
+watch(storageError, (message) => {
+  if (message) showToast(message)
+})
+watch(ttsSpeechError, (message) => {
+  if (!message) return
+  showToast(message)
+})
+watch(voiceIsProcessing, (loading) => {
+  if (loading && isListening.value) abortListening()
+})
+watch(isSpeaking, (speaking, wasSpeaking) => {
+  if (wasSpeaking && !speaking && callActive.value && !callMuted.value && !voiceError.value) {
+    queueVoiceListening()
+  }
+})
+watch(currentPage, (page) => {
+  if (page !== 'voice' && callActive.value) endVoiceCall()
+  enforcePageAccess()
+})
+watch(() => currentUser.value?.role, enforcePageAccess)
+watch(
+  () => iotStatus.security_event?.event_id,
+  (eventId, previousEventId) => {
+    const event = iotStatus.security_event
+    if (!eventId || eventId === previousEventId || event?.activity !== 'ABNORMAL') return
+    const sourceIp = event.source_ip ? ` · IP ${event.source_ip}` : ''
+    showToast(
+      `[${event.severity.toUpperCase()}] ${event.message} · ${event.area}${sourceIp}`,
+      { duration: 12_000 },
+    )
+  },
+)
+watch(
+  () => [iotStatus.activity, iotStatus.area],
+  ([activity, area], [previousActivity, previousArea]) => {
+    if (activity !== 'ABNORMAL') return
+    if (iotStatus.security_event?.activity === 'ABNORMAL') return
+    if (previousActivity === 'ABNORMAL' && previousArea === area) return
+    showToast(`Peringatan: aktivitas abnormal terdeteksi di ${area || 'area yang tidak diketahui'}.`, {
+      duration: 10_000,
+    })
+  },
+)
+
+onMounted(async () => {
+  window.addEventListener('vistra:unauthorized', handleUnauthorized)
+  try {
+    const config = await getPublicConfig()
+    appName.value = config.app_name || 'TI Junior App'
+    maxMessageLength.value = config.max_message_length || 65_536
+  } catch {
+    // Authentication below reports backend availability when needed.
+  }
+
+  try {
+    currentUser.value = await getCurrentUser()
+    authState.value = 'authenticated'
+    startIot()
+  } catch (error) {
+    currentUser.value = null
+    authState.value = 'anonymous'
+    if (error.status !== 401) authError.value = error.message || 'Cannot reach the backend.'
+  }
+  enforcePageAccess()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('vistra:unauthorized', handleUnauthorized)
+  stopIot()
+  clearTimeout(toastTimer)
+  clearRelistenTimer()
+  abortPendingRequests()
+})
+</script>
+
+<template>
+  <div class="h-[100dvh] overflow-hidden bg-canvas text-copy dark:bg-[#0b1210] dark:text-[#edf4f0]">
+    <div v-if="authState === 'checking'" class="flex h-full items-center justify-center">
+      <LoaderCircle :size="24" class="animate-spin text-brand-600" aria-label="Checking session" />
+    </div>
+
+    <LoginPage
+      v-else-if="!currentUser"
+      :app-name="appName"
+      :theme="theme"
+      :loading="loginPending"
+      :error="authError"
+      @login="handleLogin"
+      @toggle-theme="toggleTheme"
+    />
+
+    <UserManagementPage
+      v-else-if="currentPage === 'users' && isAdmin"
+      :conversations="conversations"
+      :active-id="activeConversationId"
+      :app-name="appName"
+      :theme="theme"
+      :sidebar-collapsed="sidebarCollapsed"
+      :mobile-sidebar-open="mobileSidebarOpen"
+      :current-user="currentUser"
+      @open-sidebar="mobileSidebarOpen = true"
+      @close-sidebar="mobileSidebarOpen = false"
+      @new-chat="newChat"
+      @select-chat="selectChat"
+      @delete-chat="deleteChat"
+      @toggle-theme="toggleTheme"
+      @toggle-sidebar="toggleSidebar"
+      @open-chat="openChatPage"
+      @open-voice="openVoicePage"
+      @open-devices="openDevicesPage"
+      @open-network="openNetworkPage"
+      @open-vps="openVpsPage"
+      @open-security="openSecurityPage"
+      @logout="handleLogout"
+      @current-user-updated="currentUser = $event"
+    />
+
+    <SecurityPage
+      v-else-if="currentPage.startsWith('security-') && isAdmin"
+      :section="currentPage"
+      :conversations="conversations"
+      :active-id="activeConversationId"
+      :app-name="appName"
+      :theme="theme"
+      :sidebar-collapsed="sidebarCollapsed"
+      :mobile-sidebar-open="mobileSidebarOpen"
+      :current-user="currentUser"
+      @open-sidebar="mobileSidebarOpen = true"
+      @close-sidebar="mobileSidebarOpen = false"
+      @new-chat="newChat"
+      @select-chat="selectChat"
+      @delete-chat="deleteChat"
+      @toggle-theme="toggleTheme"
+      @toggle-sidebar="toggleSidebar"
+      @open-chat="openChatPage"
+      @open-voice="openVoicePage"
+      @open-devices="openDevicesPage"
+      @open-network="openNetworkPage"
+      @open-vps="openVpsPage"
+      @open-users="openUsersPage"
+      @open-security="openSecurityPage"
+      @logout="handleLogout"
+    />
+
+    <NetworkMonitoringPage
+      v-else-if="currentPage === 'network'"
+      :conversations="conversations"
+      :active-id="activeConversationId"
+      :app-name="appName"
+      :theme="theme"
+      :sidebar-collapsed="sidebarCollapsed"
+      :mobile-sidebar-open="mobileSidebarOpen"
+      :current-user="currentUser"
+      @open-sidebar="mobileSidebarOpen = true"
+      @close-sidebar="mobileSidebarOpen = false"
+      @new-chat="newChat"
+      @select-chat="selectChat"
+      @delete-chat="deleteChat"
+      @toggle-theme="toggleTheme"
+      @toggle-sidebar="toggleSidebar"
+      @open-chat="openChatPage"
+      @open-voice="openVoicePage"
+      @open-devices="openDevicesPage"
+      @open-network="openNetworkPage"
+      @open-vps="openVpsPage"
+      @open-users="openUsersPage"
+      @open-security="openSecurityPage"
+      @logout="handleLogout"
+    />
+
+    <VpsMonitoringPage
+      v-else-if="currentPage === 'vps'"
+      :conversations="conversations"
+      :active-id="activeConversationId"
+      :app-name="appName"
+      :theme="theme"
+      :sidebar-collapsed="sidebarCollapsed"
+      :mobile-sidebar-open="mobileSidebarOpen"
+      :current-user="currentUser"
+      @open-sidebar="mobileSidebarOpen = true"
+      @close-sidebar="mobileSidebarOpen = false"
+      @new-chat="newChat"
+      @select-chat="selectChat"
+      @delete-chat="deleteChat"
+      @toggle-theme="toggleTheme"
+      @toggle-sidebar="toggleSidebar"
+      @open-chat="openChatPage"
+      @open-voice="openVoicePage"
+      @open-devices="openDevicesPage"
+      @open-network="openNetworkPage"
+      @open-vps="openVpsPage"
+      @open-users="openUsersPage"
+      @open-security="openSecurityPage"
+      @logout="handleLogout"
+    />
+
+    <ChatPage
+      v-else-if="currentPage === 'chat' && isAdmin"
+      :conversations="conversations"
+      :active-conversation="activeConversation"
+      :active-id="activeConversationId"
+      :title="currentTitle"
+      :app-name="appName"
+      :theme="theme"
+      :sidebar-collapsed="sidebarCollapsed"
+      :mobile-sidebar-open="mobileSidebarOpen"
+      :is-loading="Boolean(activeIsLoading)"
+      :max-message-length="maxMessageLength"
+      :current-user="currentUser"
+      @open-sidebar="mobileSidebarOpen = true"
+      @close-sidebar="mobileSidebarOpen = false"
+      @new-chat="newChat"
+      @select-chat="selectChat"
+      @delete-chat="deleteChat"
+      @toggle-theme="toggleTheme"
+      @toggle-sidebar="toggleSidebar"
+      @open-voice="openVoicePage"
+      @open-devices="openDevicesPage"
+      @open-network="openNetworkPage"
+      @open-vps="openVpsPage"
+      @send="sendMessage"
+      @retry="retryMessage"
+      @approve="resolveApproval($event.message, $event.choice)"
+      @open-users="openUsersPage"
+      @open-security="openSecurityPage"
+      @logout="handleLogout"
+    />
+
+    <VoiceCallPage
+      v-else-if="currentPage === 'voice'"
+      :app-name="appName"
+      :conversations="conversations"
+      :active-id="activeConversationId"
+      :theme="theme"
+      :sidebar-collapsed="sidebarCollapsed"
+      :mobile-sidebar-open="mobileSidebarOpen"
+      :call-active="callActive"
+      :voice-supported="voiceRecognitionSupported"
+      :tts-supported="ttsSupported"
+      :is-listening="isListening"
+      :is-processing="voiceIsProcessing"
+      :is-speaking="isSpeaking"
+      :is-muted="callMuted"
+      :voice-error="voiceError"
+      :last-assistant-message="replayableVoiceResponse"
+      :pending-approval="lastAssistantEntry?.approval || null"
+      :current-user="currentUser"
+      @back="openChatPage"
+      @start-call="startVoiceCall"
+      @end-call="endVoiceCall"
+      @toggle-microphone="toggleCallMicrophone"
+      @stop-speaking="stopCallSpeech"
+      @retry="retryVoiceCall"
+      @replay="replayLastResponse"
+      @approve="resolveApproval(lastAssistantEntry, $event)"
+      @new-chat="newChat"
+      @select-chat="selectChat"
+      @delete-chat="deleteChat"
+      @toggle-theme="toggleTheme"
+      @toggle-sidebar="toggleSidebar"
+      @open-sidebar="mobileSidebarOpen = true"
+      @close-sidebar="mobileSidebarOpen = false"
+      @open-devices="openDevicesPage"
+      @open-network="openNetworkPage"
+      @open-vps="openVpsPage"
+      @open-users="openUsersPage"
+      @open-security="openSecurityPage"
+      @logout="handleLogout"
+    />
+
+    <DevicesPage
+      v-else
+      :conversations="conversations"
+      :active-id="activeConversationId"
+      :app-name="appName"
+      :theme="theme"
+      :sidebar-collapsed="sidebarCollapsed"
+      :mobile-sidebar-open="mobileSidebarOpen"
+      :status="iotStatus"
+      :device-online="iotDeviceOnline"
+      :reset-pending="iotResetPending"
+      :socket-state="iotSocketState"
+      :error="iotError"
+      :current-user="currentUser"
+      @open-sidebar="mobileSidebarOpen = true"
+      @close-sidebar="mobileSidebarOpen = false"
+      @new-chat="newChat"
+      @select-chat="selectChat"
+      @delete-chat="deleteChat"
+      @toggle-theme="toggleTheme"
+      @toggle-sidebar="toggleSidebar"
+      @open-chat="openChatPage"
+      @open-voice="openVoicePage"
+      @open-network="openNetworkPage"
+      @open-vps="openVpsPage"
+      @reset-demo="resetDemoIncident"
+      @refresh="refreshMonitoring().catch(() => {})"
+      @clear-error="clearIotError"
+      @open-users="openUsersPage"
+      @open-security="openSecurityPage"
+      @logout="handleLogout"
+    />
+
+    <Transition name="toast">
+      <div
+        v-if="toast"
+        class="fixed right-4 top-4 z-[60] flex max-w-[calc(100vw-2rem)] items-start gap-3 rounded-2xl border border-red-200 bg-white p-4 text-sm text-[#34443c] shadow-soft dark:border-red-950 dark:bg-[#14201b] dark:text-[#edf4f0] sm:max-w-sm"
+        role="alert"
+      >
+        <AlertCircle :size="18" class="mt-0.5 shrink-0 text-red-500" />
+        <span class="min-w-0 flex-1">{{ toast }}</span>
+        <button
+          type="button"
+          class="text-muted hover:text-copy dark:hover:text-white"
+          aria-label="Tutup notifikasi"
+          @click="toast = ''"
+        >
+          <X :size="16" />
+        </button>
+      </div>
+    </Transition>
+  </div>
+</template>

@@ -1,0 +1,12 @@
+[Unit]
+Description=Clear the isolated Vistra application cache every five minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+AccuracySec=15s
+Persistent=true
+Unit=vistra-cache-cleanup.service
+
+[Install]
+WantedBy=timers.target

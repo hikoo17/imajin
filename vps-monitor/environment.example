@@ -1,0 +1,29 @@
+# Prefer an EC2 instance role. Do not put long-lived IAM keys in this file.
+AWS_DEFAULT_REGION=us-east-1
+AWS_IOT_ENDPOINT=a306oo8k7b8nx7-ats.iot.us-east-1.amazonaws.com
+AWS_IOT_COMMAND_TOPIC=monitoring/esp8266/command
+AWS_IOT_ALERT_TOPIC=monitoring/security/alert
+AWS_IOT_CONTROL_TOPIC=monitoring/security/control
+AWS_IOT_METRICS_TOPIC=monitoring/vps/metrics
+AWS_IOT_MIKROTIK_METRICS_TOPIC=monitoring/mikrotik/metrics
+AWS_IOT_MONITOR_CLIENT_ID=vistra-security-monitor
+# Use iam with an EC2 role, or mtls with a dedicated AWS IoT certificate.
+AWS_IOT_MQTT_AUTH=iam
+AWS_IOT_CERT_PATH=
+AWS_IOT_PRIVATE_KEY_PATH=
+AWS_IOT_ROOT_CA_PATH=
+VISTRA_METRICS_SOURCE_ID=vps
+VISTRA_COLLECTOR_ID=vps
+# MikroTik remains disabled until a dedicated read-only RouterOS user and SSH
+# key are configured. Never point the scheduled collector at an admin account.
+MIKROTIK_ENABLED=false
+MIKROTIK_SOURCE_ID=mikrotik-edge-01
+MIKROTIK_HOST=10.11.200.2
+MIKROTIK_PORT=22
+MIKROTIK_USERNAME=vistra-monitor
+MIKROTIK_PRIVATE_KEY_PATH=/etc/vistra-security-monitor/mikrotik_id_ed25519
+MIKROTIK_KNOWN_HOSTS_PATH=/etc/vistra-security-monitor/mikrotik_known_hosts
+MIKROTIK_CONNECT_TIMEOUT=10
+MIKROTIK_HISTORY_LIMIT=60
+VISTRA_MONITOR_DRY_RUN=false
+LOG_LEVEL=INFO

@@ -1,0 +1,18 @@
+[Unit]
+Description=Clear the isolated Vistra application cache
+
+[Service]
+Type=oneshot
+User=vistra-monitor
+Group=vistra-monitor
+ExecStart=/usr/bin/find /var/cache/vistra-security-monitor -xdev -mindepth 1 -delete
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/cache/vistra-security-monitor
+CapabilityBoundingSet=
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_UNIX
