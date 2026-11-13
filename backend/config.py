@@ -230,6 +230,15 @@ class Settings:
         return f"{self.hermes_api_url}/models"
 
     @property
+    def model_options_url(self) -> str:
+        base_url = (
+            self.hermes_api_url[:-3]
+            if self.hermes_api_url.endswith("/v1")
+            else self.hermes_api_url
+        )
+        return f"{base_url}/api/model/options"
+
+    @property
     def hermes_configured(self) -> bool:
         return bool(self.hermes_api_key and self.hermes_api_key != "replace_with_new_secret")
 

@@ -87,7 +87,22 @@ The implementation follows Hermes Agent's documented OpenAI-compatible endpoint:
 
 Official documentation: <https://hermes-agent.nousresearch.com/docs/user-guide/features/api-server>
 
-The integration was live-validated against Hermes Agent **v0.23.0 (2026.9.24)** using its advertised `hermes-agent` model and capabilities endpoint.
+The integration was live-validated against Hermes Agent **v0.23.1 (2026.9.24)** using its advertised `hermes-agent` model, capabilities, and curated model-options endpoints.
+
+### Web model selection
+
+Admin users can select an authenticated Hermes provider/model from the chat or
+voice header. FastAPI obtains the curated inventory from Hermes'
+`GET /api/model/options` endpoint, filters unauthenticated providers and models
+that Hermes marks unavailable, and sends both `provider` and `model` with each
+turn so the override is honored. The picker can explicitly refresh Hermes'
+provider cache and otherwise uses a short backend cache.
+
+The choice is stored per signed-in user in that browser. Each assistant message
+also records the selection used for the request, so an idempotent retry keeps the
+same model. Selecting **Hermes default** leaves provider/model routing to the
+current Hermes configuration; this feature never rewrites Hermes credentials or
+server configuration.
 
 Chat Completions is documented as stateless, so FastAPI forwards the prior `user` and `assistant` messages with every turn. The application's `conversation_id` is only a local correlation ID and is **not** sent to Hermes as an invented JSON parameter. This baseline works without depending on newer Hermes session headers or the Responses API.
 
@@ -554,6 +569,13 @@ For a sensitive terminal or filesystem action, the UI can forward an explicit **
 ### `GET /api/config`
 
 Returns only browser-safe display configuration. It never includes URLs, API keys, environment variables, or EC2 details.
+
+### `GET /api/models` (admin only)
+
+Returns a bounded browser-safe view of authenticated, currently available
+provider/model pairs from Hermes. `GET /api/models?refresh=true` asks Hermes to
+refresh its provider model cache first. Provider credentials, endpoint URLs, and
+other Hermes configuration are never returned to the browser.
 
 ### Admin session API
 

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
+import copy
 import logging
 import json
+import time
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -47,7 +50,13 @@ class HermesInvalidResponseError(HermesError):
     pass
 
 
+class HermesModelNotAvailableError(HermesError):
+    pass
+
+
 class HermesService:
+    MODEL_CATALOG_TTL_SECONDS = 60.0
+
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         timeout = httpx.Timeout(
@@ -61,6 +70,9 @@ class HermesService:
             limits=httpx.Limits(max_connections=10, max_keepalive_connections=5),
             follow_redirects=False,
         )
+        self._model_catalog: dict[str, Any] | None = None
+        self._model_catalog_expires_at = 0.0
+        self._model_catalog_lock = asyncio.Lock()
 
     async def close(self) -> None:
         await self._client.aclose()
@@ -90,12 +102,98 @@ class HermesService:
         except (HermesNotConfiguredError, httpx.HTTPError):
             return False
 
-    async def create_chat_completion(self, messages: list[dict[str, str]]) -> str:
+    async def get_model_catalog(self, *, force_refresh: bool = False) -> dict[str, Any]:
+        """Return a bounded, browser-safe catalog of authenticated Hermes models."""
+        now = time.monotonic()
+        if (
+            not force_refresh
+            and self._model_catalog is not None
+            and now < self._model_catalog_expires_at
+        ):
+            return copy.deepcopy(self._model_catalog)
+
+        async with self._model_catalog_lock:
+            now = time.monotonic()
+            if (
+                not force_refresh
+                and self._model_catalog is not None
+                and now < self._model_catalog_expires_at
+            ):
+                return copy.deepcopy(self._model_catalog)
+
+            try:
+                response = await self._client.get(
+                    self.settings.model_options_url,
+                    headers=self._headers(),
+                    params={"refresh": "1"} if force_refresh else None,
+                )
+            except HermesNotConfiguredError:
+                raise
+            except httpx.TimeoutException as exc:
+                logger.warning("Hermes model discovery timed out")
+                raise HermesTimeoutError("Hermes model discovery timed out") from exc
+            except (httpx.ConnectError, httpx.NetworkError) as exc:
+                logger.warning(
+                    "Hermes model discovery connection failed: %s", type(exc).__name__
+                )
+                raise HermesUnavailableError("Hermes is unreachable") from exc
+            except httpx.HTTPError as exc:
+                logger.warning("Hermes model discovery transport failed: %s", type(exc).__name__)
+                raise HermesUnavailableError("Hermes model discovery failed") from exc
+
+            self._raise_for_status(response)
+            try:
+                raw_catalog = response.json()
+            except ValueError as exc:
+                raise HermesInvalidResponseError(
+                    "Hermes returned an invalid model catalog"
+                ) from exc
+            catalog = self._normalize_model_catalog(raw_catalog)
+            catalog["default_model"] = self.settings.hermes_model
+            self._model_catalog = catalog
+            self._model_catalog_expires_at = (
+                time.monotonic() + self.MODEL_CATALOG_TTL_SECONDS
+            )
+            return copy.deepcopy(catalog)
+
+    async def validate_model_selection(
+        self,
+        *,
+        provider: str | None,
+        model: str | None,
+    ) -> None:
+        if provider is None and model is None:
+            return
+        if not provider or not model:
+            raise HermesModelNotAvailableError(
+                "A custom Hermes model requires both provider and model"
+            )
+        catalog = await self.get_model_catalog()
+        for provider_row in catalog["providers"]:
+            if provider_row["id"] != provider:
+                continue
+            if any(model_row["id"] == model for model_row in provider_row["models"]):
+                return
+            break
+        raise HermesModelNotAvailableError(
+            "The selected Hermes model is no longer available"
+        )
+
+    async def create_chat_completion(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        model: str | None = None,
+        provider: str | None = None,
+    ) -> str:
+        await self.validate_model_selection(provider=provider, model=model)
         payload = {
-            "model": self.settings.hermes_model,
+            "model": model or self.settings.hermes_model,
             "messages": messages,
             "stream": False,
         }
+        if provider:
+            payload["provider"] = provider
 
         try:
             response = await self._client.post(
@@ -142,13 +240,18 @@ class HermesService:
         messages: list[dict[str, str]],
         *,
         idempotency_key: str | None = None,
+        model: str | None = None,
+        provider: str | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         """Yield normalized events from Hermes' Chat Completions SSE stream."""
+        await self.validate_model_selection(provider=provider, model=model)
         payload = {
-            "model": self.settings.hermes_model,
+            "model": model or self.settings.hermes_model,
             "messages": messages,
             "stream": True,
         }
+        if provider:
+            payload["provider"] = provider
         headers = self._headers()
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key
@@ -310,6 +413,108 @@ class HermesService:
     @staticmethod
     def _bounded_text(value: Any, limit: int) -> str:
         return str(value or "").strip()[:limit]
+
+    @classmethod
+    def _normalize_model_catalog(cls, payload: Any) -> dict[str, Any]:
+        if not isinstance(payload, dict) or not isinstance(payload.get("providers"), list):
+            raise HermesInvalidResponseError("Hermes returned an invalid model catalog")
+
+        active_provider = cls._catalog_text(payload.get("provider"), 100)
+        active_model = cls._catalog_text(payload.get("model"), 200)
+        providers: list[dict[str, Any]] = []
+
+        for raw_provider in payload["providers"][:100]:
+            if (
+                not isinstance(raw_provider, dict)
+                or raw_provider.get("authenticated") is not True
+            ):
+                continue
+            provider_id = cls._catalog_text(
+                raw_provider.get("slug") or raw_provider.get("id"), 100
+            )
+            if not provider_id:
+                continue
+            provider_name = cls._catalog_text(raw_provider.get("name"), 120) or provider_id
+            raw_models = raw_provider.get("models")
+            if not isinstance(raw_models, list):
+                continue
+            unavailable = {
+                model_id
+                for item in (raw_provider.get("unavailable_models") or [])
+                if (model_id := cls._catalog_text(item, 200))
+            }
+            capabilities = raw_provider.get("capabilities")
+            if not isinstance(capabilities, dict):
+                capabilities = {}
+
+            models: list[dict[str, Any]] = []
+            seen_models: set[str] = set()
+            for raw_model in raw_models[:500]:
+                if isinstance(raw_model, dict):
+                    model_value = (
+                        raw_model.get("id")
+                        or raw_model.get("model")
+                        or raw_model.get("slug")
+                        or raw_model.get("name")
+                    )
+                else:
+                    model_value = raw_model
+                model_id = cls._catalog_text(model_value, 200)
+                if not model_id or model_id in unavailable or model_id in seen_models:
+                    continue
+                seen_models.add(model_id)
+                model_capabilities = capabilities.get(model_id)
+                if not isinstance(model_capabilities, dict):
+                    model_capabilities = {}
+                models.append(
+                    {
+                        "id": model_id,
+                        "reasoning": model_capabilities.get("reasoning") is True,
+                        "fast": model_capabilities.get("fast") is True,
+                        "can_disable_reasoning": model_capabilities.get(
+                            "can_disable_reasoning"
+                        )
+                        is True,
+                    }
+                )
+
+            if not models:
+                continue
+            free_tier = raw_provider.get("free_tier")
+            providers.append(
+                {
+                    "id": provider_id,
+                    "name": provider_name,
+                    "current": raw_provider.get("is_current") is True,
+                    "free_tier": free_tier if isinstance(free_tier, bool) else None,
+                    "models": models,
+                }
+            )
+
+        providers.sort(key=lambda item: (not item["current"], item["name"].lower()))
+        if not providers:
+            raise HermesInvalidResponseError(
+                "Hermes did not return any authenticated, available models"
+            )
+        return {
+            "default_model": "hermes-agent",
+            "active_provider": active_provider,
+            "active_model": active_model,
+            "providers": providers,
+        }
+
+    @staticmethod
+    def _catalog_text(value: Any, maximum: int) -> str | None:
+        if not isinstance(value, str):
+            return None
+        value = value.strip()
+        if (
+            not value
+            or len(value) > maximum
+            or any(ord(character) < 32 for character in value)
+        ):
+            return None
+        return value
 
     @staticmethod
     def _raise_for_status(response: httpx.Response) -> None:

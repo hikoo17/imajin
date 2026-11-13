@@ -18,6 +18,7 @@ import VoiceCallPage from './pages/VoiceCallPage.vue'
 import VpsMonitoringPage from './pages/VpsMonitoringPage.vue'
 import {
   getCurrentUser,
+  getHermesModels,
   getPublicConfig,
   login as loginRequest,
   logout as logoutRequest,
@@ -67,12 +68,19 @@ const callError = ref('')
 const voiceLastResponse = ref('')
 const mobileSidebarOpen = ref(false)
 const sidebarCollapsed = ref(localStorage.getItem('hermes-chat-sidebar-collapsed') === 'true')
+const modelCatalog = ref(null)
+const modelSelection = ref({ provider: null, model: null })
+const modelCatalogLoading = ref(false)
+const modelCatalogError = ref('')
 const pendingConversationIds = reactive(new Set())
 const controllers = new Map()
 const processedVoiceSessions = new Set()
 const toast = ref('')
 let toastTimer
 let relistenTimer
+let modelCatalogRequest = 0
+
+const MODEL_SELECTION_STORAGE_PREFIX = 'vistra-hermes-model-selection-v1'
 
 const currentTitle = computed(() => activeConversation.value?.title || 'New chat')
 const activeIsLoading = computed(
@@ -90,6 +98,22 @@ const replayableVoiceResponse = computed(
   () => voiceLastResponse.value || lastAssistantMessage.value,
 )
 const isAdmin = computed(() => currentUser.value?.role === 'admin')
+const selectedModelLabel = computed(() => {
+  if (modelSelection.value.provider && modelSelection.value.model) {
+    const provider = modelCatalog.value?.providers?.find(
+      (item) => item.id === modelSelection.value.provider,
+    )
+    return `${provider?.name || modelSelection.value.provider} · ${modelSelection.value.model}`
+  }
+  const activeModel = modelCatalog.value?.active_model
+  const activeProvider = modelCatalog.value?.providers?.find(
+    (item) => item.id === modelCatalog.value?.active_provider,
+  )
+  if (activeModel) {
+    return `Default · ${activeProvider?.name || modelCatalog.value.active_provider || 'Hermes'} · ${activeModel}`
+  }
+  return 'Hermes default'
+})
 
 const {
   isSupported: ttsSupported,
@@ -122,6 +146,95 @@ function showToast(message, { duration = 5000 } = {}) {
   toastTimer = setTimeout(() => {
     toast.value = ''
   }, duration)
+}
+
+function modelStorageKey() {
+  const identity = currentUser.value?.id || currentUser.value?.username
+  return identity ? `${MODEL_SELECTION_STORAGE_PREFIX}:${identity}` : null
+}
+
+function findModelSelection(selection, catalog = modelCatalog.value) {
+  if (!selection?.provider || !selection?.model || !catalog?.providers) return null
+  const provider = catalog.providers.find((item) => item.id === selection.provider)
+  const model = provider?.models?.find((item) => item.id === selection.model)
+  return provider && model ? { provider: provider.id, model: model.id } : null
+}
+
+function persistModelSelection() {
+  const key = modelStorageKey()
+  if (!key) return
+  try {
+    if (modelSelection.value.provider && modelSelection.value.model) {
+      localStorage.setItem(key, JSON.stringify(modelSelection.value))
+    } else {
+      localStorage.removeItem(key)
+    }
+  } catch {
+    showToast('The model selection could not be saved in this browser.')
+  }
+}
+
+function selectHermesModel(selection, { persist = true, notify = true } = {}) {
+  if (!selection?.provider && !selection?.model) {
+    modelSelection.value = { provider: null, model: null }
+  } else {
+    const available = findModelSelection(selection)
+    if (!available) {
+      showToast('The selected Hermes model is no longer available.')
+      return false
+    }
+    modelSelection.value = available
+  }
+  if (persist) persistModelSelection()
+  if (notify) showToast(`Model selected: ${selectedModelLabel.value}`)
+  return true
+}
+
+function restoreModelSelection() {
+  const key = modelStorageKey()
+  if (!key) return
+  let saved = null
+  try {
+    saved = JSON.parse(localStorage.getItem(key) || 'null')
+  } catch {
+    saved = null
+  }
+  if (!saved) {
+    modelSelection.value = { provider: null, model: null }
+    return
+  }
+  const available = findModelSelection(saved)
+  if (available) {
+    modelSelection.value = available
+    return
+  }
+  modelSelection.value = { provider: null, model: null }
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // The in-memory fallback is still safe when browser storage is unavailable.
+  }
+  showToast('The saved model is unavailable. Hermes default will be used.')
+}
+
+async function refreshHermesModels({ force = false } = {}) {
+  if (!isAdmin.value) return
+  const requestId = ++modelCatalogRequest
+  const userKey = modelStorageKey()
+  modelCatalogLoading.value = true
+  modelCatalogError.value = ''
+  try {
+    const catalog = await getHermesModels({ refresh: force })
+    if (requestId !== modelCatalogRequest || userKey !== modelStorageKey()) return
+    modelCatalog.value = catalog
+    restoreModelSelection()
+  } catch (error) {
+    if (requestId !== modelCatalogRequest) return
+    modelCatalogError.value = error.message || 'Could not load Hermes models.'
+    if (force) showToast(modelCatalogError.value)
+  } finally {
+    if (requestId === modelCatalogRequest) modelCatalogLoading.value = false
+  }
 }
 
 function newChat() {
@@ -263,6 +376,11 @@ function clearAuthenticatedSession(message = '') {
   abortPendingRequests()
   stopIot()
   currentUser.value = null
+  modelCatalogRequest += 1
+  modelCatalog.value = null
+  modelSelection.value = { provider: null, model: null }
+  modelCatalogLoading.value = false
+  modelCatalogError.value = ''
   authState.value = 'anonymous'
   mobileSidebarOpen.value = false
   if (message) authError.value = message
@@ -280,6 +398,7 @@ async function handleLogin(credentials) {
     navigate('iot')
     startIot()
     refreshMonitoring().catch(() => {})
+    if (user.role === 'admin') refreshHermesModels()
   } catch (error) {
     authError.value = error.message || 'Could not sign in.'
   } finally {
@@ -449,7 +568,10 @@ async function requestReply(
 ) {
   const conversation = getConversation(conversationId)
   const userMessage = conversation?.messages.find((message) => message.id === userMessageId)
-  if (!conversation || !userMessage || pendingConversationIds.has(conversationId)) return
+  const assistantMessage = conversation?.messages.find(
+    (message) => message.id === assistantMessageId,
+  )
+  if (!conversation || !userMessage || !assistantMessage || pendingConversationIds.has(conversationId)) return
 
   const controller = new AbortController()
   controllers.set(assistantMessageId, { conversationId, controller })
@@ -546,6 +668,8 @@ async function requestReply(
       conversationId,
       requestId: assistantMessageId,
       history: historyBefore(conversation, userMessageId),
+      model: assistantMessage.model,
+      provider: assistantMessage.provider,
       signal: controller.signal,
       onEvent: handleStreamEvent,
     })
@@ -603,6 +727,9 @@ function sendMessage(text, { source = 'text' } = {}) {
     progress: 'Memahami permintaan...',
     activities: [],
     approval: null,
+    provider: modelSelection.value.provider,
+    model: modelSelection.value.model,
+    modelLabel: selectedModelLabel.value,
   })
   requestReply(conversation.id, userMessage.id, assistantMessage.id, {
     autoSpeak: source === 'voice',
@@ -765,6 +892,7 @@ onMounted(async () => {
     currentUser.value = await getCurrentUser()
     authState.value = 'authenticated'
     startIot()
+    if (currentUser.value.role === 'admin') refreshHermesModels()
   } catch (error) {
     currentUser.value = null
     authState.value = 'anonymous'
@@ -916,6 +1044,10 @@ onBeforeUnmount(() => {
       :is-loading="Boolean(activeIsLoading)"
       :max-message-length="maxMessageLength"
       :current-user="currentUser"
+      :model-catalog="modelCatalog"
+      :model-selection="modelSelection"
+      :model-loading="modelCatalogLoading"
+      :model-error="modelCatalogError"
       @open-sidebar="mobileSidebarOpen = true"
       @close-sidebar="mobileSidebarOpen = false"
       @new-chat="newChat"
@@ -933,6 +1065,8 @@ onBeforeUnmount(() => {
       @open-users="openUsersPage"
       @open-security="openSecurityPage"
       @logout="handleLogout"
+      @select-model="selectHermesModel"
+      @refresh-models="refreshHermesModels({ force: true })"
     />
 
     <VoiceCallPage
@@ -954,6 +1088,10 @@ onBeforeUnmount(() => {
       :last-assistant-message="replayableVoiceResponse"
       :pending-approval="lastAssistantEntry?.approval || null"
       :current-user="currentUser"
+      :model-catalog="modelCatalog"
+      :model-selection="modelSelection"
+      :model-loading="modelCatalogLoading"
+      :model-error="modelCatalogError"
       @back="openChatPage"
       @start-call="startVoiceCall"
       @end-call="endVoiceCall"
@@ -975,6 +1113,8 @@ onBeforeUnmount(() => {
       @open-users="openUsersPage"
       @open-security="openSecurityPage"
       @logout="handleLogout"
+      @select-model="selectHermesModel"
+      @refresh-models="refreshHermesModels({ force: true })"
     />
 
     <DevicesPage

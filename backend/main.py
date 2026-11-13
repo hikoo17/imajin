@@ -13,7 +13,7 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
 from config import get_settings
 from database import SessionLocal, configure_database, create_schema
@@ -30,6 +30,7 @@ from services.aws_iot import AwsIotService
 from services.hermes import (
     HermesAuthenticationError,
     HermesInvalidResponseError,
+    HermesModelNotAvailableError,
     HermesNotConfiguredError,
     HermesRateLimitError,
     HermesService,
@@ -55,6 +56,8 @@ logger = logging.getLogger(__name__)
 settings = get_settings()
 
 MessageText = Annotated[str, StringConstraints(min_length=1, max_length=settings.max_message_length)]
+ModelText = Annotated[str, StringConstraints(min_length=1, max_length=200)]
+ProviderText = Annotated[str, StringConstraints(min_length=1, max_length=100)]
 
 
 class HistoryMessage(BaseModel):
@@ -66,6 +69,8 @@ class ChatRequest(BaseModel):
     message: MessageText
     conversation_id: str | None = Field(default=None, max_length=128)
     request_id: str | None = Field(default=None, max_length=128)
+    model: ModelText | None = None
+    provider: ProviderText | None = None
     history: list[HistoryMessage] = Field(
         default_factory=list,
         max_length=settings.max_history_messages,
@@ -102,6 +107,22 @@ class ChatRequest(BaseModel):
             raise ValueError("request_id contains unsupported characters")
         return value
 
+    @field_validator("model", "provider")
+    @classmethod
+    def validate_model_identifier(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value or any(ord(character) < 32 for character in value):
+            raise ValueError("model selection contains unsupported characters")
+        return value
+
+    @model_validator(mode="after")
+    def model_and_provider_must_be_paired(self) -> "ChatRequest":
+        if bool(self.model) != bool(self.provider):
+            raise ValueError("model and provider must be selected together")
+        return self
+
 
 class ChatResponse(BaseModel):
     reply: str
@@ -124,6 +145,28 @@ class PublicConfigResponse(BaseModel):
     app_name: str = "TI Junior App"
     model: str
     max_message_length: int
+
+
+class ModelOptionResponse(BaseModel):
+    id: str
+    reasoning: bool
+    fast: bool
+    can_disable_reasoning: bool
+
+
+class ModelProviderResponse(BaseModel):
+    id: str
+    name: str
+    current: bool
+    free_tier: bool | None
+    models: list[ModelOptionResponse]
+
+
+class ModelCatalogResponse(BaseModel):
+    default_model: str
+    active_provider: str | None
+    active_model: str | None
+    providers: list[ModelProviderResponse]
 
 
 @asynccontextmanager
@@ -214,7 +257,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="TI Junior App API",
-    version="1.2.0",
+    version="1.3.0",
     docs_url="/docs",
     redoc_url=None,
     lifespan=lifespan,
@@ -266,18 +309,80 @@ async def public_config() -> PublicConfigResponse:
     )
 
 
+def _model_discovery_http_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, HermesNotConfiguredError):
+        return HTTPException(status_code=503, detail="Hermes API is not configured")
+    if isinstance(exc, HermesAuthenticationError):
+        return HTTPException(status_code=502, detail="Hermes authentication failed")
+    if isinstance(exc, HermesRateLimitError):
+        return HTTPException(
+            status_code=429, detail="Hermes is busy. Please try again shortly."
+        )
+    if isinstance(exc, HermesTimeoutError):
+        return HTTPException(status_code=504, detail="Hermes model discovery timed out")
+    if isinstance(exc, HermesUnavailableError):
+        return HTTPException(status_code=503, detail="Hermes is unreachable")
+    return HTTPException(status_code=502, detail="Hermes returned an invalid model catalog")
+
+
+@app.get("/api/models", response_model=ModelCatalogResponse)
+async def models(
+    request: Request,
+    _admin: Annotated[User, Depends(require_admin)],
+    refresh: bool = False,
+) -> ModelCatalogResponse:
+    try:
+        catalog = await request.app.state.hermes.get_model_catalog(force_refresh=refresh)
+    except (
+        HermesNotConfiguredError,
+        HermesAuthenticationError,
+        HermesRateLimitError,
+        HermesTimeoutError,
+        HermesUnavailableError,
+        HermesInvalidResponseError,
+        HermesUpstreamError,
+    ) as exc:
+        raise _model_discovery_http_error(exc) from exc
+    return ModelCatalogResponse.model_validate(catalog)
+
+
+async def _validate_requested_model(payload: ChatRequest, request: Request) -> None:
+    try:
+        await request.app.state.hermes.validate_model_selection(
+            provider=payload.provider,
+            model=payload.model,
+        )
+    except HermesModelNotAvailableError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (
+        HermesNotConfiguredError,
+        HermesAuthenticationError,
+        HermesRateLimitError,
+        HermesTimeoutError,
+        HermesUnavailableError,
+        HermesInvalidResponseError,
+        HermesUpstreamError,
+    ) as exc:
+        raise _model_discovery_http_error(exc) from exc
+
+
 @app.post("/api/chat", response_model=ChatResponse)
 async def chat(
     payload: ChatRequest,
     request: Request,
     _admin: Annotated[User, Depends(require_admin)],
 ) -> ChatResponse:
+    await _validate_requested_model(payload, request)
     conversation_id = payload.conversation_id or str(uuid4())
     messages = [message.model_dump() for message in payload.history]
     messages.append({"role": "user", "content": payload.message})
 
     try:
-        reply = await request.app.state.hermes.create_chat_completion(messages)
+        reply = await request.app.state.hermes.create_chat_completion(
+            messages,
+            model=payload.model,
+            provider=payload.provider,
+        )
     except HermesNotConfiguredError as exc:
         raise HTTPException(status_code=503, detail="Hermes API is not configured") from exc
     except HermesAuthenticationError as exc:
@@ -314,6 +419,8 @@ def _stream_error_message(exc: Exception) -> str:
         return "Hermes took too long to respond"
     if isinstance(exc, HermesUnavailableError):
         return "Hermes is unreachable. Check the SSH tunnel and EC2 service."
+    if isinstance(exc, HermesModelNotAvailableError):
+        return str(exc)
     return str(exc) if isinstance(exc, (HermesInvalidResponseError, HermesUpstreamError)) else "Hermes request failed"
 
 
@@ -323,6 +430,7 @@ async def chat_stream(
     request: Request,
     _admin: Annotated[User, Depends(require_admin)],
 ) -> StreamingResponse:
+    await _validate_requested_model(payload, request)
     conversation_id = payload.conversation_id or str(uuid4())
     messages = [message.model_dump() for message in payload.history]
     messages.append({"role": "user", "content": payload.message})
@@ -339,6 +447,8 @@ async def chat_stream(
             async for event in request.app.state.hermes.stream_chat_completion(
                 messages,
                 idempotency_key=f"keyza-{payload.request_id}" if payload.request_id else None,
+                model=payload.model,
+                provider=payload.provider,
             ):
                 event["conversation_id"] = conversation_id
                 yield _sse_event(event)
@@ -350,6 +460,7 @@ async def chat_stream(
             HermesUnavailableError,
             HermesInvalidResponseError,
             HermesUpstreamError,
+            HermesModelNotAvailableError,
         ) as exc:
             logger.warning("Hermes stream ended with %s", type(exc).__name__)
             yield _sse_event(

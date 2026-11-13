@@ -28,7 +28,7 @@ function friendlyResponseError(status, detail) {
   return error
 }
 
-export async function sendChat({ message, conversationId, history, signal }) {
+export async function sendChat({ message, conversationId, history, model, provider, signal }) {
   try {
     const { data } = await api.post(
       '/chat',
@@ -36,6 +36,8 @@ export async function sendChat({ message, conversationId, history, signal }) {
         message,
         conversation_id: conversationId,
         history,
+        model: model || null,
+        provider: provider || null,
       },
       { signal },
     )
@@ -66,6 +68,8 @@ export async function sendChatStream({
   conversationId,
   requestId,
   history,
+  model,
+  provider,
   signal,
   onEvent,
 }) {
@@ -80,6 +84,8 @@ export async function sendChatStream({
         conversation_id: conversationId,
         request_id: requestId,
         history,
+        model: model || null,
+        provider: provider || null,
       }),
       signal,
     })
@@ -186,6 +192,18 @@ export async function submitChatApproval({
 export async function getPublicConfig() {
   const { data } = await api.get('/config', { timeout: 5_000 })
   return data
+}
+
+export async function getHermesModels({ refresh = false } = {}) {
+  try {
+    const { data } = await api.get('/models', {
+      params: refresh ? { refresh: true } : undefined,
+      timeout: refresh ? 190_000 : 30_000,
+    })
+    return data
+  } catch (error) {
+    throw friendlyResponseError(error.response?.status, error.response?.data?.detail)
+  }
 }
 
 export async function login({ username, password }) {

@@ -17,6 +17,10 @@ defineProps({
   isLoading: Boolean,
   maxMessageLength: { type: Number, default: 65_536 },
   currentUser: { type: Object, default: null },
+  modelCatalog: { type: Object, default: null },
+  modelSelection: { type: Object, default: () => ({ provider: null, model: null }) },
+  modelLoading: Boolean,
+  modelError: { type: String, default: '' },
 })
 
 defineEmits([
@@ -37,6 +41,8 @@ defineEmits([
   'open-users',
   'open-security',
   'logout',
+  'select-model',
+  'refresh-models',
 ])
 </script>
 
@@ -82,11 +88,18 @@ defineEmits([
         :app-name="appName"
         :theme="theme"
         :current-user="currentUser"
+        :model-catalog="modelCatalog"
+        :model-selection="modelSelection"
+        :model-loading="modelLoading"
+        :model-disabled="isLoading"
+        :model-error="modelError"
         @open-sidebar="$emit('open-sidebar')"
         @open-voice="$emit('open-voice')"
         @toggle-theme="$emit('toggle-theme')"
         @open-users="$emit('open-users')"
         @logout="$emit('logout')"
+        @select-model="$emit('select-model', $event)"
+        @refresh-models="$emit('refresh-models')"
       />
 
       <section data-message-scroller class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">

@@ -2,6 +2,7 @@
 import { Moon, Sun } from '@lucide/vue'
 import AccountMenu from './AccountMenu.vue'
 import MobileBrandMark from './MobileBrandMark.vue'
+import ModelSelector from './ModelSelector.vue'
 
 defineProps({
   title: {
@@ -20,9 +21,22 @@ defineProps({
     type: Object,
     default: null,
   },
+  modelCatalog: { type: Object, default: null },
+  modelSelection: { type: Object, default: () => ({ provider: null, model: null }) },
+  modelLoading: Boolean,
+  modelDisabled: Boolean,
+  modelError: { type: String, default: '' },
 })
 
-defineEmits(['open-sidebar', 'open-voice', 'toggle-theme', 'open-users', 'logout'])
+defineEmits([
+  'open-sidebar',
+  'open-voice',
+  'toggle-theme',
+  'open-users',
+  'logout',
+  'select-model',
+  'refresh-models',
+])
 </script>
 
 <template>
@@ -34,6 +48,15 @@ defineEmits(['open-sidebar', 'open-voice', 'toggle-theme', 'open-users', 'logout
       <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#7ec9ad]">Chat</p>
       <h2 class="mt-0.5 truncate text-sm font-semibold text-copy dark:text-[#edf4f0]">{{ title }}</h2>
     </div>
+    <ModelSelector
+      :catalog="modelCatalog"
+      :selection="modelSelection"
+      :loading="modelLoading"
+      :disabled="modelDisabled"
+      :error="modelError"
+      @select="$emit('select-model', $event)"
+      @refresh="$emit('refresh-models')"
+    />
     <AccountMenu :user="currentUser" @manage-users="$emit('open-users')" @logout="$emit('logout')" />
     <button
       type="button"

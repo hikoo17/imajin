@@ -16,6 +16,7 @@ import {
 import ChatSidebar from '../components/ChatSidebar.vue'
 import AccountMenu from '../components/AccountMenu.vue'
 import MobileBrandMark from '../components/MobileBrandMark.vue'
+import ModelSelector from '../components/ModelSelector.vue'
 
 const props = defineProps({
   appName: { type: String, default: 'TI Junior App' },
@@ -35,6 +36,10 @@ const props = defineProps({
   lastAssistantMessage: { type: String, default: '' },
   pendingApproval: { type: Object, default: null },
   currentUser: { type: Object, default: null },
+  modelCatalog: { type: Object, default: null },
+  modelSelection: { type: Object, default: () => ({ provider: null, model: null }) },
+  modelLoading: Boolean,
+  modelError: { type: String, default: '' },
 })
 
 defineEmits([
@@ -59,6 +64,8 @@ defineEmits([
   'open-users',
   'open-security',
   'logout',
+  'select-model',
+  'refresh-models',
 ])
 
 const elapsedSeconds = ref(0)
@@ -148,6 +155,15 @@ onBeforeUnmount(stopTimer)
           <p class="mt-0.5 text-sm font-semibold text-copy dark:text-[#edf4f0]">Hermes conversation</p>
         </div>
 
+        <ModelSelector
+          :catalog="modelCatalog"
+          :selection="modelSelection"
+          :loading="modelLoading"
+          :disabled="isProcessing"
+          :error="modelError"
+          @select="$emit('select-model', $event)"
+          @refresh="$emit('refresh-models')"
+        />
         <AccountMenu :user="currentUser" @manage-users="$emit('open-users')" @logout="$emit('logout')" />
         <button
           type="button"

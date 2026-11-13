@@ -25,6 +25,18 @@ function normalizeMessage(message, recoverInterrupted = false) {
           ? message.error
           : null,
     inputMode: message.inputMode === 'voice' ? 'voice' : 'text',
+    provider:
+      typeof message.provider === 'string' && message.provider.trim()
+        ? message.provider.trim().slice(0, 100)
+        : null,
+    model:
+      typeof message.model === 'string' && message.model.trim()
+        ? message.model.trim().slice(0, 200)
+        : null,
+    modelLabel:
+      typeof message.modelLabel === 'string' && message.modelLabel.trim()
+        ? message.modelLabel.trim().slice(0, 320)
+        : null,
     progress: !recoverInterrupted && typeof message.progress === 'string' ? message.progress : null,
     activities:
       !recoverInterrupted && Array.isArray(message.activities)

@@ -86,6 +86,13 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
       </div>
 
       <div class="min-w-0 flex-1 pt-1">
+        <p
+          v-if="message.modelLabel"
+          class="mb-2 truncate text-[10px] font-medium text-muted/80 dark:text-[#81958a]"
+          :title="message.modelLabel"
+        >
+          {{ message.modelLabel }}
+        </p>
         <div v-if="['loading', 'streaming'].includes(message.status)" aria-busy="true">
           <div
             class="rounded-2xl border border-line bg-white p-3.5 text-sm text-[#4d5d55] shadow-[0_1px_2px_rgba(23,35,30,0.03)] dark:border-[#2b3c33] dark:bg-[#14201b] dark:text-[#cbd8d1]"
