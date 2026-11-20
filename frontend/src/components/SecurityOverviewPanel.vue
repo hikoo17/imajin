@@ -1,9 +1,11 @@
 <script setup>
 import { computed } from 'vue'
 import {
+  ArrowRight,
   AlertTriangle,
   Ban,
   CircleDot,
+  Crosshair,
   LoaderCircle,
   Radio,
   ShieldCheck,
@@ -19,33 +21,41 @@ const props = defineProps({
   socketState: { type: String, default: 'disconnected' },
 })
 
+const emit = defineEmits(['handle-incident'])
+
 const cards = computed(() => [
   {
-    label: 'Incidents today',
-    value: props.overview?.total_incidents_today ?? '—',
+    label: 'Insiden aktif',
+    value: props.overview?.active_incidents ?? '—',
     icon: ShieldAlert,
-    tone: 'brand',
+    tone: Number(props.overview?.active_incidents) > 0 ? 'red' : 'brand',
   },
   {
-    label: 'Critical threats',
+    label: 'Ancaman kritis',
     value: props.overview?.critical_threats ?? '—',
     icon: AlertTriangle,
     tone: Number(props.overview?.critical_threats) > 0 ? 'red' : 'brand',
   },
   {
-    label: 'Failed SSH',
+    label: 'SSH gagal',
     value: props.overview?.failed_ssh_attempts ?? '—',
     icon: Ban,
     tone: Number(props.overview?.failed_ssh_attempts) > 0 ? 'amber' : 'brand',
   },
   {
-    label: 'Suspicious IPs',
+    label: 'IP mencurigakan',
     value: props.overview?.unique_suspicious_ips ?? '—',
     icon: UsersRound,
     tone: 'brand',
   },
   {
-    label: 'Security status',
+    label: 'Insiden hari ini',
+    value: props.overview?.total_incidents_today ?? '—',
+    icon: Crosshair,
+    tone: 'brand',
+  },
+  {
+    label: 'Status keamanan',
     value: statusLabel.value,
     icon: ShieldCheck,
     tone: statusTone.value,
@@ -55,13 +65,13 @@ const cards = computed(() => [
 
 const statusLabel = computed(() => {
   const labels = {
-    healthy: 'Healthy',
+    healthy: 'Sehat',
     monitoring: 'Monitoring',
-    elevated: 'Elevated',
-    critical: 'Critical',
+    elevated: 'Waspada',
+    critical: 'Kritis',
     offline: 'Offline',
   }
-  return labels[props.overview?.security_status] || 'Unknown'
+  return labels[props.overview?.security_status] || 'Tidak diketahui'
 })
 const statusTone = computed(() => {
   if (props.overview?.security_status === 'critical') return 'red'
@@ -72,6 +82,21 @@ const statusTone = computed(() => {
 
 const recentEvents = computed(() => props.overview?.recent_events || [])
 const collectors = computed(() => props.health?.collectors || [])
+const priorityIncident = computed(() => props.overview?.priority_incident || null)
+const additionalActiveIncidents = computed(() =>
+  Math.max(0, Number(props.overview?.active_incidents || 0) - 1),
+)
+const priorityTarget = computed(() => {
+  const incident = priorityIncident.value
+  if (!incident) return 'VPS'
+  if (incident.target_service && incident.destination_port) {
+    return `${incident.target_service} · port ${incident.destination_port}`
+  }
+  return incident.target_service || (incident.destination_port ? `Port ${incident.destination_port}` : 'VPS host')
+})
+const priorityIsUrgent = computed(() =>
+  ['critical', 'high'].includes(priorityIncident.value?.severity),
+)
 
 function parseDate(value) {
   if (!value) return null
@@ -82,7 +107,7 @@ function parseDate(value) {
 
 function formatTime(value) {
   const date = parseDate(value)
-  if (!date) return 'Unknown time'
+  if (!date) return 'Waktu tidak diketahui'
   return new Intl.DateTimeFormat('id-ID', {
     month: 'short',
     day: 'numeric',
@@ -105,7 +130,63 @@ function severityClass(severity) {
 
 <template>
   <div>
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <section
+      v-if="priorityIncident"
+      class="mb-4 overflow-hidden rounded-[20px] border shadow-panel"
+      :class="priorityIsUrgent
+        ? 'border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/25'
+        : 'border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/20'"
+      role="alert"
+      aria-labelledby="active-incident-title"
+    >
+      <div class="grid gap-4 p-4 sm:p-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center">
+        <span
+          class="flex h-11 w-11 items-center justify-center rounded-2xl"
+          :class="priorityIsUrgent
+            ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+            : 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'"
+          aria-hidden="true"
+        >
+          <ShieldAlert :size="22" />
+        </span>
+
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <p
+              class="text-[10px] font-bold uppercase tracking-[0.16em]"
+              :class="priorityIsUrgent ? 'text-red-700 dark:text-red-300' : 'text-amber-800 dark:text-amber-300'"
+            >
+              Serangan aktif · {{ priorityIncident.severity }}
+            </p>
+            <span v-if="additionalActiveIncidents" class="rounded-full bg-white/70 px-2 py-1 text-[8px] font-semibold text-muted dark:bg-black/20 dark:text-[#a7b7af]">
+              +{{ additionalActiveIncidents }} insiden aktif lain
+            </span>
+          </div>
+          <h3 id="active-incident-title" class="mt-1.5 truncate text-base font-semibold tracking-[-0.02em] sm:text-lg">
+            {{ priorityIncident.title }}
+          </h3>
+          <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-[#5e6762] dark:text-[#b2c0b9]">
+            <span>Sumber: <strong class="font-mono">{{ priorityIncident.source_ip || 'Local host' }}</strong></span>
+            <span>Target: <strong>{{ priorityTarget }}</strong></span>
+            <span>{{ priorityIncident.occurrences }} kejadian</span>
+            <span>Terakhir {{ formatTime(priorityIncident.last_detected) }}</span>
+          </div>
+          <p class="mt-2 text-[9px] font-medium text-[#68726d] dark:text-[#9eafa6]">
+            Monitoring mendeteksi aktivitas ini, tetapi belum melakukan pemblokiran atau isolasi otomatis.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#991b1b] px-4 text-[10px] font-semibold text-white shadow-lift transition hover:bg-[#7f1d1d] focus:outline-none focus:ring-2 focus:ring-red-600/30"
+          @click="emit('handle-incident', priorityIncident.id)"
+        >
+          Tangani insiden <ArrowRight :size="14" />
+        </button>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
       <article
         v-for="card in cards"
         :key="card.label"

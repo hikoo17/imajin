@@ -1,11 +1,29 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
-import { AlertCircle, ChevronLeft, ChevronRight, Eye, LoaderCircle, Search, X } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  Clipboard,
+  Eye,
+  LoaderCircle,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  X,
+} from '@lucide/vue'
 import { getSecurityIncident, getSecurityIncidents, updateSecurityIncident } from '../services/api'
+import { incidentResponsePlaybook } from '../utils/securityPlaybooks'
+import { confirmAction } from '../utils/sweetAlert'
 
 const props = defineProps({
   refreshKey: { type: Number, default: 0 },
 })
+
+const emit = defineEmits(['incident-updated'])
 
 const items = ref([])
 const total = ref(0)
@@ -24,6 +42,62 @@ const detail = ref(null)
 const detailLoading = ref(false)
 const savingStatus = ref(false)
 const nextStatus = ref('new')
+const copied = ref('')
+let copiedTimer = null
+
+const CLOSED_STATUSES = new Set(['resolved', 'false_positive'])
+
+const playbook = computed(() => incidentResponsePlaybook(detail.value))
+const workflow = computed(() => {
+  const incident = detail.value
+  if (!incident) return []
+  const closed = CLOSED_STATUSES.has(incident.status)
+  return [
+    { label: 'Terdeteksi', done: true, current: incident.status === 'new' },
+    {
+      label: 'Investigasi',
+      done: incident.status !== 'new',
+      current: incident.status === 'investigating' && incident.detection_state === 'active',
+    },
+    {
+      label: 'Aktivitas mereda',
+      done: incident.detection_state === 'quiet',
+      current: incident.status === 'investigating' && incident.detection_state === 'quiet',
+    },
+    { label: 'Ditutup', done: closed, current: closed },
+  ]
+})
+
+const timeline = computed(() => {
+  const incident = detail.value
+  if (!incident) return []
+  const entries = [
+    {
+      id: 'detected',
+      title: 'Insiden terdeteksi',
+      detail: `${incident.occurrences} kejadian tercatat oleh ${incident.collector_id}.`,
+      createdAt: incident.first_detected,
+    },
+  ]
+  if (incident.last_detected !== incident.first_detected) {
+    entries.push({
+      id: 'last-observed',
+      title: incident.detection_state === 'quiet' ? 'Aktivitas terakhir diamati' : 'Deteksi diperbarui',
+      detail: `Jumlah kejadian terakhir: ${incident.occurrences}.`,
+      createdAt: incident.last_detected,
+    })
+  }
+  for (const audit of incident.audits || []) {
+    const changedStatus = audit.new_value?.status
+    entries.push({
+      id: `audit-${audit.id}`,
+      title: changedStatus ? `Status menjadi ${statusLabel(changedStatus)}` : prettify(audit.action),
+      detail: `Dilakukan oleh user #${audit.performed_by || 'deleted'}.`,
+      createdAt: audit.created_at,
+    })
+  }
+  return entries.sort((left, right) => (parseDate(right.createdAt)?.getTime() || 0) - (parseDate(left.createdAt)?.getTime() || 0))
+})
 
 async function load({ quiet = false } = {}) {
   if (!quiet) loading.value = true
@@ -54,17 +128,33 @@ function applyFilters() {
   load()
 }
 
-async function openDetail(incident) {
+async function openDetail(incidentOrId) {
+  const incidentId = Number(
+    typeof incidentOrId === 'object' ? incidentOrId?.id : incidentOrId,
+  )
+  if (!Number.isInteger(incidentId) || incidentId < 1) return
   detailLoading.value = true
   detail.value = null
   error.value = ''
   try {
-    detail.value = await getSecurityIncident(incident.id)
+    detail.value = await getSecurityIncident(incidentId)
     nextStatus.value = detail.value.status
   } catch (requestError) {
     error.value = requestError.message
   } finally {
     detailLoading.value = false
+  }
+}
+
+async function refreshOpenDetail() {
+  const incidentId = detail.value?.id
+  if (!incidentId || savingStatus.value) return
+  try {
+    const updated = await getSecurityIncident(incidentId)
+    detail.value = updated
+    nextStatus.value = updated.status
+  } catch {
+    // Keep the currently displayed evidence during a transient refresh failure.
   }
 }
 
@@ -76,11 +166,75 @@ async function saveStatus() {
     detail.value = await updateSecurityIncident(detail.value.id, { status: nextStatus.value })
     const index = items.value.findIndex((item) => item.id === detail.value.id)
     if (index >= 0) items.value.splice(index, 1, { ...items.value[index], status: detail.value.status })
+    emit('incident-updated', detail.value)
   } catch (requestError) {
     error.value = requestError.message
   } finally {
     savingStatus.value = false
   }
+}
+
+async function setIncidentStatus(value) {
+  if (!detail.value || savingStatus.value || value === detail.value.status) return
+  if (value === 'resolved' && detail.value.detection_state === 'active') {
+    error.value = 'Insiden masih aktif terdeteksi. Selesaikan containment dan tunggu collector melaporkan kondisi tenang sebelum menutup insiden.'
+    return
+  }
+  if (value === 'false_positive') {
+    const confirmed = await confirmAction({
+      title: 'Tandai sebagai false positive?',
+      text: 'Insiden akan dikeluarkan dari daftar aktif tanpa menjalankan containment. Pastikan evidence sudah diverifikasi.',
+      confirmText: 'Ya, false positive',
+    })
+    if (!confirmed) return
+  }
+  if (value === 'resolved') {
+    const confirmed = await confirmAction({
+      title: 'Tutup insiden?',
+      text: 'Pastikan containment, pemulihan, dan pemantauan ulang sudah dilakukan. Tindakan ini hanya mengubah workflow dan tidak menghentikan serangan secara otomatis.',
+      confirmText: 'Tandai selesai',
+    })
+    if (!confirmed) return
+  }
+  nextStatus.value = value
+  await saveStatus()
+}
+
+async function copyText(value, key) {
+  if (!value) return
+  try {
+    await navigator.clipboard.writeText(value)
+  } catch {
+    const textarea = document.createElement('textarea')
+    textarea.value = value
+    textarea.setAttribute('readonly', '')
+    textarea.style.position = 'fixed'
+    textarea.style.opacity = '0'
+    document.body.appendChild(textarea)
+    textarea.select()
+    document.execCommand('copy')
+    textarea.remove()
+  }
+  copied.value = key
+  window.clearTimeout(copiedTimer)
+  copiedTimer = window.setTimeout(() => {
+    copied.value = ''
+  }, 1800)
+}
+
+function incidentSummary(incident) {
+  if (!incident) return ''
+  return [
+    `${incident.title} (${incident.severity.toUpperCase()})`,
+    `Incident: ${incident.incident_uid}`,
+    `Status: ${statusLabel(incident.status)}`,
+    `Source: ${incident.source_ip || 'Local host'}`,
+    `Target: ${incident.target_service || incident.destination_port || 'VPS host'}`,
+    `First detected: ${formatDate(incident.first_detected)}`,
+    `Last observed: ${formatDate(incident.last_detected)}`,
+    `Occurrences: ${incident.occurrences}`,
+    `Recommendation: ${incident.recommended_action}`,
+  ].join('\n')
 }
 
 function changePage(value) {
@@ -100,7 +254,7 @@ function formatDate(value) {
   const date = parseDate(value)
   return date
     ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
-    : 'Unknown'
+    : 'Tidak diketahui'
 }
 
 function severityClass(value) {
@@ -122,32 +276,47 @@ function statusClass(value) {
   }[value]
 }
 
+function statusLabel(value) {
+  return {
+    new: 'Baru',
+    investigating: 'Investigasi',
+    resolved: 'Selesai',
+    false_positive: 'False positive',
+  }[value] || prettify(value)
+}
+
 function prettify(value) {
   return String(value || '').replaceAll('_', ' ')
 }
 
-watch(() => props.refreshKey, () => load({ quiet: true }))
+watch(() => props.refreshKey, () => {
+  load({ quiet: true })
+  refreshOpenDetail()
+})
 onMounted(load)
+onBeforeUnmount(() => window.clearTimeout(copiedTimer))
+
+defineExpose({ openIncident: openDetail })
 </script>
 
 <template>
   <div>
     <form class="grid gap-2 rounded-[18px] border border-line bg-white p-3 shadow-panel dark:border-[#293b32] dark:bg-[#111c17] sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="applyFilters">
       <label class="relative lg:col-span-2">
-        <span class="sr-only">Search incidents</span>
+        <span class="sr-only">Cari insiden</span>
         <Search :size="14" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-        <input v-model="search" type="search" maxlength="120" placeholder="Search incident, IP, or description" class="h-9 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-[10px] text-copy outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/10 dark:border-[#304239] dark:bg-[#14201b] dark:text-[#edf4f0]" />
+        <input v-model="search" type="search" maxlength="120" placeholder="Cari insiden, IP, atau deskripsi" class="h-9 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-[10px] text-copy outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/10 dark:border-[#304239] dark:bg-[#14201b] dark:text-[#edf4f0]" />
       </label>
       <select v-model="severity" class="h-9 rounded-lg border border-line bg-white px-3 text-[10px] text-copy outline-none focus:border-brand-600 dark:border-[#304239] dark:bg-[#14201b] dark:text-[#edf4f0]">
-        <option value="">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="info">Info</option>
+        <option value="">Semua severity</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="info">Info</option>
       </select>
       <select v-model="status" class="h-9 rounded-lg border border-line bg-white px-3 text-[10px] text-copy outline-none focus:border-brand-600 dark:border-[#304239] dark:bg-[#14201b] dark:text-[#edf4f0]">
-        <option value="">All statuses</option><option value="new">New</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="false_positive">False positive</option>
+        <option value="">Semua status</option><option value="new">Baru</option><option value="investigating">Investigasi</option><option value="resolved">Selesai</option><option value="false_positive">False positive</option>
       </select>
-      <input v-model="category" maxlength="64" placeholder="Category (optional)" class="h-9 rounded-lg border border-line bg-white px-3 text-[10px] text-copy outline-none focus:border-brand-600 dark:border-[#304239] dark:bg-[#14201b] dark:text-[#edf4f0]" />
-      <label class="flex items-center gap-2 rounded-lg border border-line bg-white px-3 text-[9px] text-muted dark:border-[#304239] dark:bg-[#14201b]"><span>From</span><input v-model="startDate" type="date" class="min-w-0 flex-1 bg-transparent text-[10px] text-copy outline-none dark:text-[#edf4f0]" /></label>
-      <label class="flex items-center gap-2 rounded-lg border border-line bg-white px-3 text-[9px] text-muted dark:border-[#304239] dark:bg-[#14201b]"><span>To</span><input v-model="endDate" type="date" class="min-w-0 flex-1 bg-transparent text-[10px] text-copy outline-none dark:text-[#edf4f0]" /></label>
-      <button type="submit" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-brand-700 px-4 text-[10px] font-semibold text-white hover:bg-[#0e6044]"><Search :size="13" /> Filter</button>
+      <input v-model="category" maxlength="64" placeholder="Kategori (opsional)" class="h-9 rounded-lg border border-line bg-white px-3 text-[10px] text-copy outline-none focus:border-brand-600 dark:border-[#304239] dark:bg-[#14201b] dark:text-[#edf4f0]" />
+      <label class="flex items-center gap-2 rounded-lg border border-line bg-white px-3 text-[9px] text-muted dark:border-[#304239] dark:bg-[#14201b]"><span>Dari</span><input v-model="startDate" type="date" class="min-w-0 flex-1 bg-transparent text-[10px] text-copy outline-none dark:text-[#edf4f0]" /></label>
+      <label class="flex items-center gap-2 rounded-lg border border-line bg-white px-3 text-[9px] text-muted dark:border-[#304239] dark:bg-[#14201b]"><span>Sampai</span><input v-model="endDate" type="date" class="min-w-0 flex-1 bg-transparent text-[10px] text-copy outline-none dark:text-[#edf4f0]" /></label>
+      <button type="submit" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-brand-700 px-4 text-[10px] font-semibold text-white hover:bg-[#0e6044]"><Search :size="13" /> Terapkan</button>
     </form>
 
     <div v-if="error" class="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/25 dark:text-red-300" role="alert"><AlertCircle :size="15" class="mt-0.5 shrink-0" />{{ error }}</div>
@@ -158,14 +327,14 @@ onMounted(load)
         <div class="grid gap-3 p-3 lg:hidden">
           <article v-for="incident in items" :key="incident.id" class="rounded-xl border border-line p-3 dark:border-[#304239]">
             <div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="truncate text-xs font-semibold">{{ incident.title }}</p><p class="mt-1 truncate font-mono text-[9px] text-muted dark:text-[#81958a]">{{ incident.incident_uid }}</p></div><span class="rounded-full px-2 py-1 text-[8px] font-bold uppercase" :class="severityClass(incident.severity)">{{ incident.severity }}</span></div>
-            <div class="mt-3 grid grid-cols-2 gap-2 text-[9px]"><p><span class="text-muted">Source</span><br>{{ incident.source_ip || incident.target_service || 'Local' }}</p><p><span class="text-muted">Occurrences</span><br>{{ incident.occurrences }}</p><p><span class="text-muted">Detected</span><br>{{ formatDate(incident.first_detected) }}</p><p><span class="text-muted">Status</span><br><span class="font-semibold capitalize" :class="statusClass(incident.status)">{{ prettify(incident.status) }}</span></p></div>
-            <button type="button" class="mt-3 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-line text-[9px] font-semibold hover:bg-brand-50 hover:text-brand-700 dark:border-[#304239]" @click="openDetail(incident)"><Eye :size="12" /> View details</button>
+            <div class="mt-3 grid grid-cols-2 gap-2 text-[9px]"><p><span class="text-muted">Sumber</span><br>{{ incident.source_ip || incident.target_service || 'Lokal' }}</p><p><span class="text-muted">Kejadian</span><br>{{ incident.occurrences }}</p><p><span class="text-muted">Terdeteksi</span><br>{{ formatDate(incident.first_detected) }}</p><p><span class="text-muted">Status</span><br><span class="font-semibold" :class="statusClass(incident.status)">{{ statusLabel(incident.status) }}</span></p></div>
+            <button type="button" class="mt-3 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-line text-[9px] font-semibold hover:bg-brand-50 hover:text-brand-700 dark:border-[#304239]" @click="openDetail(incident)"><Eye :size="12" /> Lihat detail</button>
           </article>
         </div>
 
         <div class="hidden overflow-x-auto lg:block">
           <table class="w-full min-w-[960px] border-collapse text-left">
-            <thead><tr class="border-b border-line bg-canvas text-[9px] font-semibold uppercase tracking-[0.11em] text-muted dark:border-[#293b32] dark:bg-[#14201b] dark:text-[#81958a]"><th class="px-4 py-3">Incident ID</th><th class="px-4 py-3">Threat</th><th class="px-4 py-3">Source IP</th><th class="px-4 py-3">Severity</th><th class="px-4 py-3">First detected</th><th class="px-4 py-3 text-center">Occurrences</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Actions</th></tr></thead>
+            <thead><tr class="border-b border-line bg-canvas text-[9px] font-semibold uppercase tracking-[0.11em] text-muted dark:border-[#293b32] dark:bg-[#14201b] dark:text-[#81958a]"><th class="px-4 py-3">ID insiden</th><th class="px-4 py-3">Ancaman</th><th class="px-4 py-3">IP sumber</th><th class="px-4 py-3">Severity</th><th class="px-4 py-3">Pertama terdeteksi</th><th class="px-4 py-3 text-center">Kejadian</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody>
               <tr v-for="incident in items" :key="incident.id" class="border-b border-line last:border-b-0 dark:border-[#293b32]">
                 <td class="max-w-40 px-4 py-3"><p class="truncate font-mono text-[9px] text-muted dark:text-[#81958a]" :title="incident.incident_uid">{{ incident.incident_uid }}</p></td>
@@ -174,30 +343,208 @@ onMounted(load)
                 <td class="px-4 py-3"><span class="rounded-full px-2 py-1 text-[8px] font-bold uppercase" :class="severityClass(incident.severity)">{{ incident.severity }}</span></td>
                 <td class="px-4 py-3 text-[9px] text-muted dark:text-[#81958a]">{{ formatDate(incident.first_detected) }}</td>
                 <td class="px-4 py-3 text-center text-[10px] font-semibold">{{ incident.occurrences }}</td>
-                <td class="px-4 py-3 text-[9px] font-semibold capitalize" :class="statusClass(incident.status)">{{ prettify(incident.status) }}</td>
-                <td class="px-4 py-3 text-right"><button type="button" class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[9px] font-semibold hover:bg-brand-50 hover:text-brand-700 dark:border-[#304239]" @click="openDetail(incident)"><Eye :size="12" /> Details</button></td>
+                <td class="px-4 py-3 text-[9px] font-semibold" :class="statusClass(incident.status)">{{ statusLabel(incident.status) }}</td>
+                <td class="px-4 py-3 text-right"><button type="button" class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[9px] font-semibold hover:bg-brand-50 hover:text-brand-700 dark:border-[#304239]" @click="openDetail(incident)"><Eye :size="12" /> Detail</button></td>
               </tr>
-              <tr v-if="!items.length"><td colspan="8" class="px-4 py-14 text-center text-xs text-muted dark:text-[#81958a]">No incidents match the current filters.</td></tr>
+              <tr v-if="!items.length"><td colspan="8" class="px-4 py-14 text-center text-xs text-muted dark:text-[#81958a]">Tidak ada insiden yang sesuai dengan filter.</td></tr>
             </tbody>
           </table>
         </div>
 
-        <footer class="flex items-center justify-between border-t border-line px-4 py-3 text-[9px] text-muted dark:border-[#293b32] dark:text-[#81958a]"><span>{{ total }} incidents</span><div class="flex items-center gap-2"><button type="button" :disabled="page <= 1" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line disabled:opacity-40 dark:border-[#304239]" @click="changePage(page - 1)"><ChevronLeft :size="13" /></button><span>Page {{ page }} / {{ pages }}</span><button type="button" :disabled="page >= pages" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line disabled:opacity-40 dark:border-[#304239]" @click="changePage(page + 1)"><ChevronRight :size="13" /></button></div></footer>
+        <footer class="flex items-center justify-between border-t border-line px-4 py-3 text-[9px] text-muted dark:border-[#293b32] dark:text-[#81958a]"><span>{{ total }} insiden</span><div class="flex items-center gap-2"><button type="button" :disabled="page <= 1" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line disabled:opacity-40 dark:border-[#304239]" @click="changePage(page - 1)"><ChevronLeft :size="13" /></button><span>Halaman {{ page }} / {{ pages }}</span><button type="button" :disabled="page >= pages" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line disabled:opacity-40 dark:border-[#304239]" @click="changePage(page + 1)"><ChevronRight :size="13" /></button></div></footer>
       </template>
     </div>
 
     <Transition name="fade">
-      <div v-if="detail || detailLoading" class="fixed inset-0 z-[70] flex justify-end bg-[#101a15]/35 backdrop-blur-[1px]" @click.self="detail = null">
-        <aside class="h-full w-full max-w-xl overflow-y-auto border-l border-line bg-white shadow-soft dark:border-[#293b32] dark:bg-[#0d1612]" aria-label="Incident detail">
-          <header class="sticky top-0 z-10 flex h-[68px] items-center justify-between border-b border-line bg-white/95 px-5 backdrop-blur-xl dark:border-[#293b32] dark:bg-[#0d1612]/95"><div><p class="text-[9px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#7ec9ad]">Incident detail</p><p class="mt-0.5 text-sm font-semibold">Investigation evidence</p></div><button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-canvas dark:hover:bg-[#17241e]" aria-label="Close details" @click="detail = null"><X :size="18" /></button></header>
-          <div v-if="detailLoading" class="flex h-64 items-center justify-center"><LoaderCircle :size="22" class="animate-spin text-brand-600" /></div>
-          <div v-else-if="detail" class="space-y-4 p-5">
-            <section><div class="flex flex-wrap items-center gap-2"><span class="rounded-full px-2 py-1 text-[8px] font-bold uppercase" :class="severityClass(detail.severity)">{{ detail.severity }}</span><span class="text-[9px] font-semibold capitalize" :class="statusClass(detail.status)">{{ prettify(detail.status) }}</span><span v-if="detail.detection_state === 'quiet'" class="rounded-full bg-canvas px-2 py-1 text-[8px] font-semibold text-muted dark:bg-[#18251f]">No longer observed</span></div><h3 class="mt-3 text-lg font-semibold tracking-tight">{{ detail.title }}</h3><p class="mt-2 text-xs leading-5 text-muted dark:text-[#91a49a]">{{ detail.description }}</p></section>
-            <section class="grid grid-cols-2 gap-2 rounded-xl bg-canvas p-3 text-[10px] dark:bg-[#14201b]"><p><span class="text-muted">Source IP</span><br><span class="font-mono font-semibold">{{ detail.source_ip || '—' }}</span></p><p><span class="text-muted">Target</span><br><span class="font-semibold">{{ detail.target_service || detail.destination_port || 'Host' }}</span></p><p><span class="text-muted">First detected</span><br>{{ formatDate(detail.first_detected) }}</p><p><span class="text-muted">Last observed</span><br>{{ formatDate(detail.last_detected) }}</p><p><span class="text-muted">Occurrences</span><br>{{ detail.occurrences }}</p><p><span class="text-muted">Rule</span><br><span class="font-mono">{{ detail.rule_id }}</span></p></section>
-            <section><h4 class="text-xs font-semibold">Recommended action</h4><p class="mt-2 rounded-xl border border-brand-100 bg-brand-50 p-3 text-[10px] leading-5 text-[#275a46] dark:border-brand-600/20 dark:bg-brand-600/10 dark:text-[#b9dfd0]">{{ detail.recommended_action }}</p></section>
-            <section><h4 class="text-xs font-semibold">Supporting evidence</h4><div v-if="detail.evidence.length" class="mt-2 space-y-2"><pre v-for="(evidence, index) in detail.evidence" :key="index" class="overflow-x-auto rounded-xl bg-[#0d1117] p-3 text-[9px] leading-4 text-[#c9d1d9]">{{ JSON.stringify(evidence, null, 2) }}</pre></div><p v-else class="mt-2 text-[10px] text-muted">No evidence records are available.</p></section>
-            <section><h4 class="text-xs font-semibold">Administrative status</h4><div class="mt-2 flex gap-2"><select v-model="nextStatus" class="h-9 min-w-0 flex-1 rounded-lg border border-line bg-white px-3 text-[10px] dark:border-[#304239] dark:bg-[#14201b]"><option value="new">New</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="false_positive">False positive</option></select><button type="button" :disabled="savingStatus || nextStatus === detail.status" class="inline-flex h-9 items-center justify-center rounded-lg bg-brand-700 px-4 text-[10px] font-semibold text-white disabled:opacity-50" @click="saveStatus"><LoaderCircle v-if="savingStatus" :size="13" class="animate-spin" /><span v-else>Update</span></button></div></section>
-            <section><h4 class="text-xs font-semibold">Audit history</h4><div v-if="detail.audits.length" class="mt-2 divide-y divide-line overflow-hidden rounded-xl border border-line dark:divide-[#293b32] dark:border-[#304239]"><div v-for="audit in detail.audits" :key="audit.id" class="p-3 text-[9px]"><p class="font-semibold capitalize">{{ prettify(audit.action) }}</p><p class="mt-1 text-muted dark:text-[#81958a]">{{ formatDate(audit.created_at) }} · user #{{ audit.performed_by || 'deleted' }}</p><p class="mt-1 font-mono text-[8px] text-muted">{{ audit.previous_value?.status || '—' }} → {{ audit.new_value?.status || '—' }}</p></div></div><p v-else class="mt-2 text-[10px] text-muted">No administrative changes yet.</p></section>
+      <div
+        v-if="detail || detailLoading"
+        class="fixed inset-0 z-[70] flex justify-end bg-[#101a15]/35 backdrop-blur-[1px]"
+        @click.self="detail = null"
+      >
+        <aside
+          class="h-full w-full max-w-2xl overflow-y-auto border-l border-line bg-white shadow-soft dark:border-[#293b32] dark:bg-[#0d1612]"
+          aria-label="Incident response"
+        >
+          <header class="sticky top-0 z-10 flex h-[68px] items-center justify-between border-b border-line bg-white/95 px-5 backdrop-blur-xl dark:border-[#293b32] dark:bg-[#0d1612]/95">
+            <div>
+              <p class="text-[9px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#7ec9ad]">Incident response</p>
+              <p class="mt-0.5 text-sm font-semibold">Investigasi dan penanganan</p>
+            </div>
+            <button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-canvas dark:hover:bg-[#17241e]" aria-label="Tutup detail" @click="detail = null">
+              <X :size="18" />
+            </button>
+          </header>
+
+          <div v-if="detailLoading" class="flex h-64 items-center justify-center">
+            <LoaderCircle :size="22" class="animate-spin text-brand-600" />
+          </div>
+
+          <div v-else-if="detail" class="space-y-5 p-5 sm:p-6">
+            <section>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded-full px-2 py-1 text-[8px] font-bold uppercase" :class="severityClass(detail.severity)">{{ detail.severity }}</span>
+                <span class="text-[9px] font-semibold" :class="statusClass(detail.status)">{{ statusLabel(detail.status) }}</span>
+                <span v-if="detail.detection_state === 'quiet'" class="rounded-full bg-canvas px-2 py-1 text-[8px] font-semibold text-muted dark:bg-[#18251f]">Aktivitas tidak lagi teramati</span>
+                <span v-else class="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-1 text-[8px] font-semibold text-red-700 dark:bg-red-950/30 dark:text-red-300"><ShieldAlert :size="10" /> Deteksi aktif</span>
+              </div>
+              <h3 class="mt-3 text-xl font-semibold tracking-[-0.025em]">{{ detail.title }}</h3>
+              <p class="mt-2 text-xs leading-5 text-muted dark:text-[#91a49a]">{{ detail.description }}</p>
+              <p class="mt-2 font-mono text-[9px] text-muted dark:text-[#81958a]">{{ detail.incident_uid }}</p>
+            </section>
+
+            <div v-if="error" class="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-[10px] leading-5 text-red-700 dark:border-red-900 dark:bg-red-950/25 dark:text-red-300" role="alert">
+              <AlertCircle :size="14" class="mt-0.5 shrink-0" />
+              <span class="min-w-0 flex-1">{{ error }}</span>
+              <button type="button" class="font-semibold underline" @click="error = ''">Tutup</button>
+            </div>
+
+            <section aria-label="Incident workflow">
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div
+                  v-for="step in workflow"
+                  :key="step.label"
+                  class="rounded-xl border p-3"
+                  :class="step.current
+                    ? 'border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/20'
+                    : step.done
+                      ? 'border-brand-200 bg-brand-50 dark:border-brand-900 dark:bg-brand-600/10'
+                      : 'border-line bg-canvas dark:border-[#293b32] dark:bg-[#14201b]'"
+                >
+                  <component :is="step.done ? CheckCircle2 : Circle" :size="14" :class="step.done ? 'text-brand-700 dark:text-[#8ed6bb]' : 'text-muted'" />
+                  <p class="mt-2 text-[9px] font-semibold">{{ step.label }}</p>
+                  <p v-if="step.current" class="mt-1 text-[8px] font-semibold text-amber-700 dark:text-amber-300">Tahap saat ini</p>
+                </div>
+              </div>
+            </section>
+
+            <section class="grid grid-cols-2 gap-2 rounded-xl bg-canvas p-3 text-[10px] dark:bg-[#14201b] sm:grid-cols-3">
+              <p><span class="text-muted">Source IP</span><br><span class="font-mono font-semibold">{{ detail.source_ip || '—' }}</span></p>
+              <p><span class="text-muted">Target</span><br><span class="font-semibold">{{ detail.target_service || (detail.destination_port ? `Port ${detail.destination_port}` : 'VPS host') }}</span></p>
+              <p><span class="text-muted">Occurrences</span><br><span class="font-semibold">{{ detail.occurrences }}</span></p>
+              <p><span class="text-muted">First detected</span><br>{{ formatDate(detail.first_detected) }}</p>
+              <p><span class="text-muted">Last observed</span><br>{{ formatDate(detail.last_detected) }}</p>
+              <p><span class="text-muted">Rule</span><br><span class="font-mono">{{ detail.rule_id || '—' }}</span></p>
+            </section>
+
+            <section class="rounded-[16px] border border-amber-200 bg-amber-50/80 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
+              <div class="flex items-start gap-3">
+                <ShieldAlert :size="18" class="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300" />
+                <div>
+                  <h4 class="text-xs font-semibold text-amber-950 dark:text-amber-100">Monitoring belum melakukan containment otomatis</h4>
+                  <p class="mt-1 text-[10px] leading-5 text-amber-900/75 dark:text-amber-100/70">Gunakan evidence dan playbook di bawah untuk mengambil tindakan melalui prosedur infrastruktur resmi. Jangan menghapus log atau menyerang balik sumber.</p>
+                </div>
+              </div>
+            </section>
+
+            <section>
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <p class="text-[9px] font-semibold uppercase tracking-[0.13em] text-brand-700 dark:text-[#7ec9ad]">Response playbook</p>
+                  <h4 class="mt-1 text-sm font-semibold">Langkah yang disarankan</h4>
+                </div>
+                <span class="text-[9px] text-muted">Manual dan terverifikasi</span>
+              </div>
+              <ol class="mt-3 space-y-2">
+                <li v-for="(step, index) in playbook" :key="step.title" class="flex gap-3 rounded-xl border border-line p-3 dark:border-[#304239]">
+                  <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-brand-100 text-[9px] font-bold text-brand-700 dark:bg-brand-600/15 dark:text-[#8ed6bb]">{{ index + 1 }}</span>
+                  <div>
+                    <p class="text-[10px] font-semibold">{{ step.title }}</p>
+                    <p class="mt-1 text-[9px] leading-4 text-muted dark:text-[#91a49a]">{{ step.detail }}</p>
+                  </div>
+                </li>
+              </ol>
+            </section>
+
+            <section class="rounded-[18px] border border-line bg-canvas p-4 dark:border-[#293b32] dark:bg-[#14201b]">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h4 class="text-xs font-semibold">Tindakan workflow</h4>
+                  <p class="mt-1 text-[9px] text-muted dark:text-[#81958a]">Perubahan status dicatat dalam audit history.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button v-if="detail.source_ip" type="button" class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 text-[9px] font-semibold hover:text-brand-700 dark:border-[#304239] dark:bg-[#111c17]" @click="copyText(detail.source_ip, 'ip')">
+                    <Check v-if="copied === 'ip'" :size="12" /><Clipboard v-else :size="12" />{{ copied === 'ip' ? 'IP disalin' : 'Salin IP' }}
+                  </button>
+                  <button type="button" class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 text-[9px] font-semibold hover:text-brand-700 dark:border-[#304239] dark:bg-[#111c17]" @click="copyText(incidentSummary(detail), 'summary')">
+                    <Check v-if="copied === 'summary'" :size="12" /><Clipboard v-else :size="12" />{{ copied === 'summary' ? 'Ringkasan disalin' : 'Salin ringkasan' }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="mt-4 grid gap-2 sm:grid-cols-2">
+                <button
+                  v-if="detail.status === 'new'"
+                  type="button"
+                  :disabled="savingStatus"
+                  class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 text-[10px] font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                  @click="setIncidentStatus('investigating')"
+                >
+                  <LoaderCircle v-if="savingStatus" :size="13" class="animate-spin" /><Eye v-else :size="13" /> Mulai investigasi
+                </button>
+                <button
+                  v-else-if="detail.status === 'investigating'"
+                  type="button"
+                  :disabled="savingStatus || detail.detection_state === 'active'"
+                  class="inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-[10px] font-semibold text-white disabled:cursor-not-allowed"
+                  :class="detail.detection_state === 'active' ? 'bg-[#7b8982]' : 'bg-brand-700 hover:bg-[#0e6044]'"
+                  @click="setIncidentStatus('resolved')"
+                >
+                  <LoaderCircle v-if="savingStatus" :size="13" class="animate-spin" />
+                  <ShieldAlert v-else-if="detail.detection_state === 'active'" :size="13" />
+                  <ShieldCheck v-else :size="13" />
+                  {{ detail.detection_state === 'active' ? 'Deteksi masih aktif' : 'Tandai selesai' }}
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  :disabled="savingStatus"
+                  class="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-[10px] font-semibold hover:text-brand-700 disabled:opacity-50 dark:border-[#304239] dark:bg-[#111c17]"
+                  @click="setIncidentStatus('investigating')"
+                >
+                  <LoaderCircle v-if="savingStatus" :size="13" class="animate-spin" /><Eye v-else :size="13" /> Buka kembali investigasi
+                </button>
+
+                <div class="flex gap-2">
+                  <select v-model="nextStatus" class="h-10 min-w-0 flex-1 rounded-xl border border-line bg-white px-3 text-[10px] dark:border-[#304239] dark:bg-[#111c17]">
+                    <option value="new">Baru</option>
+                    <option value="investigating">Investigasi</option>
+                    <option value="resolved" :disabled="detail.detection_state === 'active'">Selesai</option>
+                    <option value="false_positive">False positive</option>
+                  </select>
+                  <button type="button" :disabled="savingStatus || nextStatus === detail.status" class="inline-flex h-10 items-center justify-center rounded-xl bg-[#263a31] px-4 text-[10px] font-semibold text-white disabled:opacity-40" @click="setIncidentStatus(nextStatus)">Update</button>
+                </div>
+              </div>
+            </section>
+
+            <section>
+              <h4 class="text-xs font-semibold">Rekomendasi detector</h4>
+              <p class="mt-2 rounded-xl border border-brand-100 bg-brand-50 p-3 text-[10px] leading-5 text-[#275a46] dark:border-brand-600/20 dark:bg-brand-600/10 dark:text-[#b9dfd0]">{{ detail.recommended_action }}</p>
+            </section>
+
+            <section>
+              <h4 class="text-xs font-semibold">Supporting evidence</h4>
+              <div v-if="detail.evidence.length" class="mt-2 space-y-2">
+                <pre v-for="(evidence, index) in detail.evidence" :key="index" class="overflow-x-auto rounded-xl bg-[#0d1117] p-3 text-[9px] leading-4 text-[#c9d1d9]">{{ JSON.stringify(evidence, null, 2) }}</pre>
+              </div>
+              <p v-else class="mt-2 text-[10px] text-muted">Belum ada evidence record yang tersedia.</p>
+            </section>
+
+            <section>
+              <h4 class="text-xs font-semibold">Timeline dan audit</h4>
+              <div class="mt-3 space-y-0">
+                <div v-for="(entry, index) in timeline" :key="entry.id" class="relative flex gap-3 pb-4 last:pb-0">
+                  <span v-if="index < timeline.length - 1" class="absolute left-[7px] top-4 h-[calc(100%-0.25rem)] w-px bg-line dark:bg-[#304239]" />
+                  <span class="relative mt-1.5 h-3.5 w-3.5 shrink-0 rounded-full border-2 border-white bg-brand-600 ring-1 ring-brand-200 dark:border-[#0d1612] dark:ring-brand-900" />
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-baseline justify-between gap-2">
+                      <p class="text-[10px] font-semibold">{{ entry.title }}</p>
+                      <time class="text-[8px] text-muted">{{ formatDate(entry.createdAt) }}</time>
+                    </div>
+                    <p class="mt-1 text-[9px] leading-4 text-muted dark:text-[#81958a]">{{ entry.detail }}</p>
+                  </div>
+                </div>
+              </div>
+            </section>
           </div>
         </aside>
       </div>

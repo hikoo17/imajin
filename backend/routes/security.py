@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -157,6 +157,35 @@ def security_overview(
         )
         or 0
     )
+    active_incidents = int(
+        db.scalar(
+            select(func.count(SecurityIncident.id)).where(
+                SecurityIncident.status.in_(open_statuses),
+                SecurityIncident.detection_state == "active",
+            )
+        )
+        or 0
+    )
+    severity_priority = case(
+        (SecurityIncident.severity == "critical", 5),
+        (SecurityIncident.severity == "high", 4),
+        (SecurityIncident.severity == "medium", 3),
+        (SecurityIncident.severity == "low", 2),
+        else_=1,
+    )
+    priority_incident = db.scalar(
+        select(SecurityIncident)
+        .where(
+            SecurityIncident.status.in_(open_statuses),
+            SecurityIncident.detection_state == "active",
+        )
+        .order_by(
+            severity_priority.desc(),
+            SecurityIncident.last_detected.desc(),
+            SecurityIncident.id.desc(),
+        )
+        .limit(1)
+    )
     if online_collectors == 0:
         security_status = "offline"
     elif critical:
@@ -200,6 +229,7 @@ def security_overview(
     return {
         "generated_at": now,
         "total_incidents_today": total_today,
+        "active_incidents": active_incidents,
         "critical_threats": critical,
         "failed_ssh_attempts": failed_ssh,
         "unique_suspicious_ips": suspicious_ips,
@@ -209,6 +239,11 @@ def security_overview(
             for timestamp, counts in sorted(buckets.items())
         ],
         "recent_events": [security_event_dict(event, include_raw=False) for event in recent],
+        "priority_incident": (
+            security_incident_dict(priority_incident, include_audits=False)
+            if priority_incident is not None
+            else None
+        ),
     }
 
 
@@ -424,6 +459,14 @@ def update_security_incident(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     incident = _incident_or_404(db, incident_id)
+    if payload.status == "resolved" and incident.detection_state == "active":
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "The incident is still actively detected. Complete containment and wait "
+                "for the collector to report a quiet state before resolving it."
+            ),
+        )
     if incident.status != payload.status:
         previous = incident.status
         incident.status = payload.status

@@ -100,7 +100,7 @@ Every route below requires an active admin session:
 
 | Method | Route | Purpose |
 |---|---|---|
-| GET | `/api/security/overview` | Cards, 24-hour trend, recent feed |
+| GET | `/api/security/overview` | Cards, prioritized active incident, 24-hour trend, recent feed |
 | GET | `/api/security/events` | Paginated normalized events |
 | GET | `/api/security/incidents` | Search/filter incident list |
 | GET | `/api/security/incidents/{id}` | Evidence and audit detail |
@@ -119,6 +119,13 @@ Rule updates publish a retained, bounded `SYNC_RULES` snapshot. The collector
 accepts only known IDs plus `enabled`, numeric threshold/window/sustained values,
 and a severity enum. It acknowledges applied settings; no command string is
 accepted or executed.
+
+Security Overview exposes a guided, non-destructive response workflow. The
+highest-severity active incident links directly to its evidence, detector
+recommendation, rule-specific manual response playbook, status controls, and
+audit timeline. `resolved` is rejected while the collector still reports the
+incident as active. No response control runs a firewall, process, or service
+command.
 
 ## Ubuntu installation
 
@@ -152,8 +159,8 @@ monitoring may require a manually reviewed ACL for only `user.rules` and
 
 ## Validation completed
 
-- Backend: **36 tests passed**.
-- Ubuntu collector: **22 tests passed**.
+- Backend: **57 tests passed**.
+- Ubuntu collector: **26 tests passed**.
 - Backend and collector Python compile checks passed.
 - Vue production build passed under Vite 7.3.7.
 - Collector configuration validation passed with 5 sources and 9 parsers.

@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { AlertCircle, BookOpen, Moon, Radar, RefreshCw, ShieldCheck, Sun } from '@lucide/vue'
 import AccountMenu from '../components/AccountMenu.vue'
 import ChatSidebar from '../components/ChatSidebar.vue'
@@ -39,6 +39,9 @@ const emit = defineEmits([
   'logout',
 ])
 
+const incidentPanel = ref(null)
+const incidentSection = ref(null)
+
 const {
   overview,
   rules,
@@ -75,6 +78,16 @@ async function handleRuleSave({ ruleId, payload }) {
   } catch {
     // The composable exposes a safe API error in the page alert.
   }
+}
+
+async function handlePriorityIncident(incidentId) {
+  await nextTick()
+  incidentSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  incidentPanel.value?.openIncident(incidentId)
+}
+
+function handleIncidentUpdated() {
+  refresh({ quiet: true }).catch(() => {})
 }
 </script>
 
@@ -140,14 +153,24 @@ async function handleRuleSave({ ruleId, payload }) {
 
         <div class="mt-4">
           <template v-if="effectiveSection === 'security-overview'">
-            <SecurityOverviewPanel :overview="overview" :health="health" :loading="loading" :socket-state="socketState" />
-            <section class="mt-7" aria-labelledby="overview-incidents-title">
+            <SecurityOverviewPanel
+              :overview="overview"
+              :health="health"
+              :loading="loading"
+              :socket-state="socketState"
+              @handle-incident="handlePriorityIncident"
+            />
+            <section ref="incidentSection" class="mt-7 scroll-mt-24" aria-labelledby="overview-incidents-title">
               <div class="mb-3">
                 <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-700 dark:text-[#7ec9ad]">Investigation</p>
                 <h3 id="overview-incidents-title" class="mt-1 text-lg font-semibold tracking-[-0.02em]">Security incidents</h3>
                 <p class="mt-1 text-[10px] text-muted dark:text-[#81958a]">Search, investigate, and update every detected incident without leaving Overview.</p>
               </div>
-              <IncidentManagementPanel :refresh-key="revision" />
+              <IncidentManagementPanel
+                ref="incidentPanel"
+                :refresh-key="revision"
+                @incident-updated="handleIncidentUpdated"
+              />
             </section>
           </template>
           <ThreatDetectionPanel v-else-if="effectiveSection === 'security-threats'" :rules="rules" :saving-rule-id="savingRuleId" @save="handleRuleSave" />

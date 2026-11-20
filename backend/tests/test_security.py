@@ -123,6 +123,23 @@ class SecurityApiTests(unittest.IsolatedAsyncioTestCase):
                 f"/api/security/incidents/{incident_id}",
                 json={"status": "investigating"},
             )
+            premature_resolution = await client.patch(
+                f"/api/security/incidents/{incident_id}",
+                json={"status": "resolved"},
+            )
+            app.state.security_ingestion.ingest(
+                {
+                    **incident_payload(),
+                    "detection_state": "quiet",
+                    "action": "quiet",
+                    "last_detected": "2026-11-11T12:06:00Z",
+                    "observed_at": "2026-11-11T12:06:00Z",
+                }
+            )
+            resolved = await client.patch(
+                f"/api/security/incidents/{incident_id}",
+                json={"status": "resolved"},
+            )
             detail = await client.get(f"/api/security/incidents/{incident_id}")
 
         self.assertEqual(events.status_code, 200)
@@ -131,6 +148,10 @@ class SecurityApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("abc123", events.json()["items"][0]["raw_event"])
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(updated.json()["status"], "investigating")
+        self.assertEqual(premature_resolution.status_code, 409)
+        self.assertEqual(resolved.status_code, 200)
+        self.assertEqual(resolved.json()["status"], "resolved")
+        self.assertEqual(resolved.json()["detection_state"], "quiet")
         self.assertEqual(detail.json()["audits"][0]["action"], "status_changed")
 
     async def test_collector_health_and_overview_are_database_backed(self) -> None:
@@ -160,6 +181,18 @@ class SecurityApiTests(unittest.IsolatedAsyncioTestCase):
             )
             app.state.security_ingestion.ingest(current_event)
             app.state.security_ingestion.ingest(current_incident)
+            app.state.security_ingestion.ingest(
+                {
+                    **current_incident,
+                    "incident_uid": "incident-security-test-critical",
+                    "rule_id": "firewall-configuration-change",
+                    "incident_type": "firewall_configuration_change",
+                    "title": "Unexpected firewall configuration change",
+                    "severity": "critical",
+                    "source_ip": None,
+                    "target_service": "ufw",
+                }
+            )
             health = await client.get("/api/security/health")
             overview = await client.get("/api/security/overview")
 
@@ -169,6 +202,12 @@ class SecurityApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(overview.status_code, 200)
         self.assertGreaterEqual(overview.json()["failed_ssh_attempts"], 1)
         self.assertTrue(overview.json()["recent_events"])
+        self.assertEqual(overview.json()["active_incidents"], 2)
+        self.assertEqual(overview.json()["critical_threats"], 1)
+        self.assertEqual(
+            overview.json()["priority_incident"]["incident_uid"],
+            "incident-security-test-critical",
+        )
 
     async def test_rule_update_publishes_only_fixed_schema_snapshot(self) -> None:
         async with security_client() as (client, iot):

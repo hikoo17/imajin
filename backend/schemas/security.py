@@ -139,12 +139,14 @@ class ThreatTrendPoint(BaseModel):
 class SecurityOverviewResponse(BaseModel):
     generated_at: datetime
     total_incidents_today: int
+    active_incidents: int
     critical_threats: int
     failed_ssh_attempts: int
     unique_suspicious_ips: int
     security_status: Literal["healthy", "monitoring", "elevated", "critical", "offline"]
     trend: list[ThreatTrendPoint]
     recent_events: list[SecurityEventResponse]
+    priority_incident: SecurityIncidentResponse | None = None
 
 
 class CollectorHealthResponse(BaseModel):
