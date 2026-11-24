@@ -69,6 +69,16 @@ def parse_routeros_duration(value: object) -> int:
     if not isinstance(value, str) or not value.strip():
         raise MikrotikCollectionError("RouterOS uptime is unavailable")
     text = value.strip()
+    # RouterOS' JSON serializer emits durations longer than 24 hours as an
+    # epoch-relative date/time (for example, two days becomes 1970-01-03).
+    try:
+        serialized_time = datetime.strptime(text, "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        serialized_time = None
+    if serialized_time is not None:
+        seconds = int((serialized_time - datetime(1970, 1, 1)).total_seconds())
+        if seconds >= 0:
+            return seconds
     colon_match = re.fullmatch(
         r"(?:(?P<weeks>\d+)w)?(?:(?P<days>\d+)d)?(?P<hours>\d{1,2}):(?P<minutes>\d{2}):(?P<seconds>\d{2})",
         text,

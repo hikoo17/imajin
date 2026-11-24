@@ -56,11 +56,52 @@ class HermesModelCatalogTests(unittest.IsolatedAsyncioTestCase):
             [
                 {
                     "id": "gemini-current",
+                    "free": False,
                     "reasoning": True,
                     "fast": True,
                     "can_disable_reasoning": False,
                 }
             ],
+        )
+
+    async def test_catalog_marks_available_free_models(self) -> None:
+        payload = {
+            "provider": "nous",
+            "model": "meituan/longcat-2.5-preview:free",
+            "providers": [
+                {
+                    "slug": "nous",
+                    "name": "Nous Portal",
+                    "authenticated": True,
+                    "is_current": True,
+                    "free_tier": True,
+                    "models": [
+                        "meituan/longcat-2.5-preview:free",
+                        "openrouter/free",
+                        "paid/model",
+                        "retired/model:free",
+                    ],
+                    "unavailable_models": ["retired/model:free"],
+                    "pricing": {
+                        "openrouter/free": {"free": True},
+                        "paid/model": {"free": False},
+                    },
+                    "capabilities": {},
+                }
+            ],
+        }
+
+        catalog = HermesService._normalize_model_catalog(payload)
+        provider = catalog["providers"][0]
+
+        self.assertTrue(provider["free_tier"])
+        self.assertEqual(
+            {model["id"]: model["free"] for model in provider["models"]},
+            {
+                "meituan/longcat-2.5-preview:free": True,
+                "openrouter/free": True,
+                "paid/model": False,
+            },
         )
 
     async def test_selected_provider_and_model_are_sent_to_hermes(self) -> None:

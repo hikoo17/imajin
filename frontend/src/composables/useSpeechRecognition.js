@@ -14,8 +14,11 @@ export function useSpeechRecognition({ language = 'id-ID', onFinal } = {}) {
   const transcript = ref('')
   const speechError = ref('')
   const permissionRequested = ref(false)
+  const microphonePermission = ref('unknown')
+  const microphonePermissionPending = ref(false)
 
   let recognition = null
+  let permissionStatus = null
   let sessionCounter = 0
   let activeSessionId = 0
   let submittedSessionId = 0
@@ -47,6 +50,7 @@ export function useSpeechRecognition({ language = 'id-ID', onFinal } = {}) {
 
     recognition.onstart = () => {
       isListening.value = true
+      microphonePermission.value = 'granted'
       speechError.value = ''
     }
 
@@ -80,6 +84,11 @@ export function useSpeechRecognition({ language = 'id-ID', onFinal } = {}) {
       submitOnEnd = false
 
       if (code === 'aborted' && aborting) return
+      if (code === 'not-allowed' || code === 'service-not-allowed') {
+        microphonePermission.value = 'denied'
+      } else if (code === 'audio-capture') {
+        microphonePermission.value = 'unavailable'
+      }
       speechError.value = ERROR_MESSAGES[code] || 'Voice recognition failed. Please try again.'
     }
 
@@ -91,6 +100,78 @@ export function useSpeechRecognition({ language = 'id-ID', onFinal } = {}) {
       submitOnEnd = false
 
       if (shouldSubmit) submitTranscript(transcript.value, sessionId)
+    }
+  }
+
+  async function initializeMicrophonePermission() {
+    if (!window.isSecureContext) {
+      microphonePermission.value = 'insecure'
+      return
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      microphonePermission.value = 'unavailable'
+      return
+    }
+    if (!navigator.permissions?.query) {
+      microphonePermission.value = 'prompt'
+      return
+    }
+
+    try {
+      permissionStatus = await navigator.permissions.query({ name: 'microphone' })
+      microphonePermission.value = permissionStatus.state
+      permissionStatus.onchange = () => {
+        microphonePermission.value = permissionStatus.state
+      }
+    } catch {
+      microphonePermission.value = 'prompt'
+    }
+  }
+
+  async function requestMicrophonePermission() {
+    permissionRequested.value = true
+    speechError.value = ''
+
+    if (!isSupported.value) {
+      speechError.value = 'Voice recognition is not supported in this browser. Use text chat instead.'
+      return false
+    }
+    if (!window.isSecureContext) {
+      microphonePermission.value = 'insecure'
+      speechError.value = 'Microphone access requires HTTPS or localhost. Open this app over a secure connection and retry.'
+      return false
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      microphonePermission.value = 'unavailable'
+      speechError.value = 'This browser cannot request microphone access. Use current Chrome or Edge.'
+      return false
+    }
+    if (microphonePermissionPending.value) return false
+
+    microphonePermissionPending.value = true
+    let stream = null
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      microphonePermission.value = 'granted'
+      return true
+    } catch (error) {
+      if (['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(error?.name)) {
+        microphonePermission.value = 'denied'
+        speechError.value = 'Microphone access was denied. Set Microphone to Allow in your browser site settings, then retry.'
+      } else if (['NotFoundError', 'DevicesNotFoundError'].includes(error?.name)) {
+        microphonePermission.value = 'unavailable'
+        speechError.value = ERROR_MESSAGES['audio-capture']
+      } else if (error?.name === 'NotReadableError') {
+        microphonePermission.value = 'unavailable'
+        speechError.value = 'The microphone is unavailable or is being used by another application.'
+      } else {
+        microphonePermission.value = 'unavailable'
+        speechError.value = 'Could not access the microphone. Check your browser and Windows privacy settings.'
+      }
+      return false
+    } finally {
+      for (const track of stream?.getTracks?.() || []) track.stop()
+      microphonePermissionPending.value = false
     }
   }
 
@@ -156,9 +237,13 @@ export function useSpeechRecognition({ language = 'id-ID', onFinal } = {}) {
     speechError.value = ''
   }
 
-  onMounted(initializeRecognition)
+  onMounted(() => {
+    initializeRecognition()
+    initializeMicrophonePermission()
+  })
   onBeforeUnmount(() => {
     abortListening({ clear: true })
+    if (permissionStatus) permissionStatus.onchange = null
     if (recognition) {
       recognition.onstart = null
       recognition.onresult = null
@@ -173,6 +258,9 @@ export function useSpeechRecognition({ language = 'id-ID', onFinal } = {}) {
     transcript,
     speechError,
     permissionRequested,
+    microphonePermission,
+    microphonePermissionPending,
+    requestMicrophonePermission,
     startListening,
     stopListening,
     abortListening,

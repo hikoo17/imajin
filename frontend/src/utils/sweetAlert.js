@@ -16,10 +16,10 @@ export async function showAlert(options) {
   const resolvedOptions = typeof options === 'function' ? options(Swal) : options
 
   return Swal.fire({
-    confirmButtonColor: '#168b62',
-    cancelButtonColor: dark ? '#40534a' : '#7b8982',
-    background: dark ? '#111c17' : '#ffffff',
-    color: dark ? '#edf4f0' : '#17231d',
+    confirmButtonColor: '#567f38',
+    cancelButtonColor: dark ? '#55725e' : '#798675',
+    background: dark ? '#1d4436' : '#ffffff',
+    color: dark ? '#f2f5ea' : '#17362b',
     heightAuto: false,
     ...resolvedOptions,
   })
@@ -40,7 +40,7 @@ export async function confirmAction({
     reverseButtons: true,
     confirmButtonText: confirmText,
     cancelButtonText: 'Batal',
-    confirmButtonColor: danger ? '#dc2626' : '#168b62',
+    confirmButtonColor: danger ? '#dc2626' : '#567f38',
   })
 
   return result.isConfirmed

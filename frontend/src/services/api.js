@@ -302,6 +302,21 @@ export async function revokeUserActiveSessions(userId) {
   }
 }
 
+export async function getBackupArchives() {
+  try {
+    const { data } = await api.get('/admin/backups', { timeout: 20_000 })
+    return data.backups || []
+  } catch (error) {
+    throw friendlyResponseError(error.response?.status, error.response?.data?.detail)
+  }
+}
+
+export function getBackupDownloadUrl(category, filename) {
+  const encodedCategory = encodeURIComponent(category)
+  const encodedFilename = encodeURIComponent(filename)
+  return `${apiBaseUrl}/admin/backups/${encodedCategory}/${encodedFilename}/download`
+}
+
 export async function getHealth() {
   const { data } = await api.get('/health', { timeout: 8_000 })
   return data

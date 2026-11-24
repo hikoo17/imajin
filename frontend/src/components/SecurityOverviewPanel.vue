@@ -123,8 +123,8 @@ function severityClass(severity) {
     high: 'bg-orange-100 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300',
     medium: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
     low: 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300',
-    info: 'bg-canvas text-muted dark:bg-[#18251f] dark:text-[#91a49a]',
-  }[severity] || 'bg-canvas text-muted dark:bg-[#18251f] dark:text-[#91a49a]'
+    info: 'bg-canvas text-muted dark:bg-[#245845] dark:text-[#b0bda8]',
+  }[severity] || 'bg-canvas text-muted dark:bg-[#245845] dark:text-[#b0bda8]'
 }
 </script>
 
@@ -158,20 +158,20 @@ function severityClass(severity) {
             >
               Serangan aktif · {{ priorityIncident.severity }}
             </p>
-            <span v-if="additionalActiveIncidents" class="rounded-full bg-white/70 px-2 py-1 text-[8px] font-semibold text-muted dark:bg-black/20 dark:text-[#a7b7af]">
+            <span v-if="additionalActiveIncidents" class="rounded-full bg-white/70 px-2 py-1 text-[8px] font-semibold text-muted dark:bg-black/20 dark:text-[#bac5b4]">
               +{{ additionalActiveIncidents }} insiden aktif lain
             </span>
           </div>
           <h3 id="active-incident-title" class="mt-1.5 truncate text-base font-semibold tracking-[-0.02em] sm:text-lg">
             {{ priorityIncident.title }}
           </h3>
-          <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-[#5e6762] dark:text-[#b2c0b9]">
+          <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-[#667064] dark:text-[#c3ccbd]">
             <span>Sumber: <strong class="font-mono">{{ priorityIncident.source_ip || 'Local host' }}</strong></span>
             <span>Target: <strong>{{ priorityTarget }}</strong></span>
             <span>{{ priorityIncident.occurrences }} kejadian</span>
             <span>Terakhir {{ formatTime(priorityIncident.last_detected) }}</span>
           </div>
-          <p class="mt-2 text-[9px] font-medium text-[#68726d] dark:text-[#9eafa6]">
+          <p class="mt-2 text-[9px] font-medium text-[#707d70] dark:text-[#b0bcaa]">
             Monitoring mendeteksi aktivitas ini, tetapi belum melakukan pemblokiran atau isolasi otomatis.
           </p>
         </div>
@@ -190,20 +190,20 @@ function severityClass(severity) {
       <article
         v-for="card in cards"
         :key="card.label"
-        class="min-w-0 rounded-2xl border bg-white p-3.5 shadow-panel dark:bg-[#111c17]"
+        class="min-w-0 rounded-2xl border bg-white p-3.5 shadow-panel dark:bg-[#1d4436]"
         :class="{
           'border-red-300 dark:border-red-900': card.tone === 'red',
           'border-amber-300 dark:border-amber-900': card.tone === 'amber',
-          'border-line dark:border-[#293b32]': !['red', 'amber'].includes(card.tone),
+          'border-line dark:border-[#356845]': !['red', 'amber'].includes(card.tone),
         }"
       >
         <div class="flex items-center justify-between gap-2">
-          <span class="truncate text-[9px] font-semibold uppercase tracking-[0.12em] text-muted dark:text-[#81958a]">{{ card.label }}</span>
-          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" :class="card.tone === 'red' ? 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300' : card.tone === 'amber' ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' : 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#8ed6bb]'">
+          <span class="truncate text-[9px] font-semibold uppercase tracking-[0.12em] text-muted dark:text-[#acb9a4]">{{ card.label }}</span>
+          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" :class="card.tone === 'red' ? 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300' : card.tone === 'amber' ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' : 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]'">
             <component :is="card.icon" :size="15" />
           </span>
         </div>
-        <p class="mt-2 truncate font-semibold tracking-[-0.025em]" :class="[card.text ? 'text-sm' : 'text-2xl', card.tone === 'red' ? 'text-red-700 dark:text-red-300' : 'text-copy dark:text-[#f0f6f2]']">
+        <p class="mt-2 truncate font-semibold tracking-[-0.025em]" :class="[card.text ? 'text-sm' : 'text-2xl', card.tone === 'red' ? 'text-red-700 dark:text-red-300' : 'text-copy dark:text-[#f3f6ec]']">
           {{ card.value }}
         </p>
       </article>
@@ -212,61 +212,61 @@ function severityClass(severity) {
     <div class="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
       <ThreatActivityChart :points="overview?.trend || []" />
 
-      <section class="rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#293b32] dark:bg-[#111c17]" aria-labelledby="collector-health-title">
+      <section class="rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#356845] dark:bg-[#1d4436]" aria-labelledby="collector-health-title">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#7ec9ad]">Collector</p>
+            <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#b3cb76]">Collector</p>
             <h3 id="collector-health-title" class="mt-0.5 text-sm font-semibold">VPS telemetry health</h3>
           </div>
-          <span class="inline-flex items-center gap-1.5 text-[10px] font-semibold" :class="socketState === 'connected' ? 'text-brand-700 dark:text-[#8ed6bb]' : 'text-amber-700 dark:text-amber-300'">
+          <span class="inline-flex items-center gap-1.5 text-[10px] font-semibold" :class="socketState === 'connected' ? 'text-brand-700 dark:text-[#c1d78a]' : 'text-amber-700 dark:text-amber-300'">
             <Radio :size="13" :class="socketState === 'connected' ? 'animate-pulse' : ''" />
             {{ socketState === 'connected' ? 'Live' : 'REST fallback' }}
           </span>
         </div>
 
         <div v-if="collectors.length" class="mt-3 space-y-2">
-          <article v-for="collector in collectors" :key="collector.collector_id" class="rounded-xl bg-canvas p-3 dark:bg-[#14201b]">
+          <article v-for="collector in collectors" :key="collector.collector_id" class="rounded-xl bg-canvas p-3 dark:bg-[#214e3d]">
             <div class="flex items-center justify-between gap-3">
               <p class="truncate text-xs font-semibold">{{ collector.collector_id }}</p>
-              <span class="inline-flex items-center gap-1.5 text-[9px] font-semibold" :class="collector.online ? 'text-brand-700 dark:text-[#8ed6bb]' : 'text-red-700 dark:text-red-300'">
+              <span class="inline-flex items-center gap-1.5 text-[9px] font-semibold" :class="collector.online ? 'text-brand-700 dark:text-[#c1d78a]' : 'text-red-700 dark:text-red-300'">
                 <CircleDot :size="11" /> {{ collector.online ? collector.status : 'offline' }}
               </span>
             </div>
-            <p class="mt-1 text-[9px] text-muted dark:text-[#81958a]">Heartbeat {{ formatTime(collector.last_heartbeat_at) }} · v{{ collector.version || 'unknown' }}</p>
+            <p class="mt-1 text-[9px] text-muted dark:text-[#acb9a4]">Heartbeat {{ formatTime(collector.last_heartbeat_at) }} · v{{ collector.version || 'unknown' }}</p>
             <div class="mt-2 flex flex-wrap gap-1.5">
-              <span v-for="source in collector.sources" :key="source.id" class="rounded-md bg-white px-2 py-1 text-[8px] font-medium dark:bg-[#111c17]" :class="source.running ? 'text-brand-700 dark:text-[#8ed6bb]' : 'text-red-700 dark:text-red-300'">
+              <span v-for="source in collector.sources" :key="source.id" class="rounded-md bg-white px-2 py-1 text-[8px] font-medium dark:bg-[#1d4436]" :class="source.running ? 'text-brand-700 dark:text-[#c1d78a]' : 'text-red-700 dark:text-red-300'">
                 {{ source.id }}
               </span>
             </div>
           </article>
         </div>
-        <div v-else class="mt-3 flex min-h-28 items-center justify-center rounded-xl bg-canvas px-4 text-center text-xs text-muted dark:bg-[#14201b] dark:text-[#81958a]">
+        <div v-else class="mt-3 flex min-h-28 items-center justify-center rounded-xl bg-canvas px-4 text-center text-xs text-muted dark:bg-[#214e3d] dark:text-[#acb9a4]">
           <LoaderCircle v-if="loading" :size="18" class="animate-spin text-brand-600" />
           <span v-else>No collector heartbeat has been received.</span>
         </div>
       </section>
     </div>
 
-    <section class="mt-4 overflow-hidden rounded-[18px] border border-line bg-white shadow-panel dark:border-[#293b32] dark:bg-[#111c17]" aria-labelledby="live-feed-title">
-      <header class="flex items-center justify-between border-b border-line px-4 py-3 dark:border-[#293b32]">
+    <section class="mt-4 overflow-hidden rounded-[18px] border border-line bg-white shadow-panel dark:border-[#356845] dark:bg-[#1d4436]" aria-labelledby="live-feed-title">
+      <header class="flex items-center justify-between border-b border-line px-4 py-3 dark:border-[#356845]">
         <div>
-          <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#7ec9ad]">Realtime</p>
+          <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#b3cb76]">Realtime</p>
           <h3 id="live-feed-title" class="mt-0.5 text-sm font-semibold">Live threat feed</h3>
         </div>
-        <span class="text-[9px] text-muted dark:text-[#81958a]">Normalized events only</span>
+        <span class="text-[9px] text-muted dark:text-[#acb9a4]">Normalized events only</span>
       </header>
-      <div v-if="recentEvents.length" class="divide-y divide-line dark:divide-[#293b32]">
+      <div v-if="recentEvents.length" class="divide-y divide-line dark:divide-[#356845]">
         <article v-for="event in recentEvents" :key="event.event_uid" class="grid gap-2 px-4 py-3 sm:grid-cols-[9rem_10rem_minmax(0,1fr)_auto] sm:items-center">
-          <time class="text-[9px] text-muted dark:text-[#81958a]" :datetime="event.observed_at">{{ formatTime(event.observed_at) }}</time>
+          <time class="text-[9px] text-muted dark:text-[#acb9a4]" :datetime="event.observed_at">{{ formatTime(event.observed_at) }}</time>
           <div class="min-w-0">
             <p class="truncate text-[10px] font-semibold">{{ event.event_type.replaceAll('_', ' ') }}</p>
-            <p class="mt-0.5 truncate font-mono text-[9px] text-muted dark:text-[#81958a]">{{ event.source_ip || event.target_service || 'Local host' }}</p>
+            <p class="mt-0.5 truncate font-mono text-[9px] text-muted dark:text-[#acb9a4]">{{ event.source_ip || event.target_service || 'Local host' }}</p>
           </div>
-          <p class="min-w-0 text-[10px] leading-4 text-[#53625a] dark:text-[#a7b7af]">{{ event.description }}</p>
+          <p class="min-w-0 text-[10px] leading-4 text-[#566759] dark:text-[#bac5b4]">{{ event.description }}</p>
           <span class="w-fit rounded-full px-2 py-1 text-[8px] font-bold uppercase tracking-wide" :class="severityClass(event.severity)">{{ event.severity }}</span>
         </article>
       </div>
-      <div v-else class="flex min-h-32 items-center justify-center px-4 text-center text-xs text-muted dark:text-[#81958a]">
+      <div v-else class="flex min-h-32 items-center justify-center px-4 text-center text-xs text-muted dark:text-[#acb9a4]">
         No security events have been collected yet.
       </div>
     </section>

@@ -19,7 +19,158 @@ Expected paths:
 /etc/vistra/backend.env       Runtime configuration and credentials
 ```
 
-For an IP-only HTTP deployment, set `FRONTEND_ORIGINS` to the exact public
-origin and leave `AUTH_COOKIE_SECURE=false`. Switch it to `true` as soon as
-trusted HTTPS is configured. Browser speech recognition may remain unavailable
-on plain HTTP because it normally requires a secure context.
+## HTTPS on the public IP
+
+The production Nginx template uses a trusted Let's Encrypt certificate for the
+bare IP `43.157.224.59`; no domain is required. Let's Encrypt IP certificates
+are valid for only 160 hours, so automated renewal is mandatory. Open inbound
+TCP ports 80 and 443 in both the VPS firewall and cloud firewall/security group.
+See Let's Encrypt's official
+[Certbot IP-certificate guide](https://letsencrypt.org/2026/03/11/shorter-certs-certbot/).
+
+If the server IP changes, replace `43.157.224.59` in both files under
+`deploy/nginx/` before continuing.
+
+### 1. Bootstrap HTTP-01
+
+The TLS configuration cannot start before its certificate exists. Install the
+challenge-only configuration first:
+
+```bash
+sudo install -d -m 0755 /var/www/vistra/.well-known/acme-challenge
+sudo install -m 0644 deploy/nginx/vistra-bootstrap.conf /etc/nginx/sites-available/vistra
+sudo ln -sfn /etc/nginx/sites-available/vistra /etc/nginx/sites-enabled/vistra
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Disable any other Nginx default site that conflicts with this `default_server`
+listener. Keep port 80 open permanently because every renewal repeats HTTP-01
+validation.
+
+### 2. Request the IP certificate
+
+Install Certbot **5.4 or newer** (webroot support for IP identifiers). On Ubuntu,
+the snap is the simplest way to avoid an older distribution package:
+
+```bash
+sudo snap install certbot --classic
+sudo snap refresh certbot
+certbot --version
+```
+
+Then set the deployment values:
+
+```bash
+PUBLIC_IP=43.157.224.59
+ACME_EMAIL=admin@example.com
+```
+
+Test against Let's Encrypt staging first. `--dry-run` performs validation but
+does not save an untrusted staging certificate into the production lineage:
+
+```bash
+sudo certbot certonly --dry-run \
+  --preferred-profile shortlived \
+  --webroot --webroot-path /var/www/vistra \
+  --ip-address "$PUBLIC_IP" \
+  --cert-name "$PUBLIC_IP" \
+  --email "$ACME_EMAIL" --agree-tos
+```
+
+After the dry run succeeds, repeat without `--dry-run` to obtain the trusted
+production certificate:
+
+```bash
+sudo certbot certonly \
+  --preferred-profile shortlived \
+  --webroot --webroot-path /var/www/vistra \
+  --ip-address "$PUBLIC_IP" \
+  --cert-name "$PUBLIC_IP" \
+  --email "$ACME_EMAIL" --agree-tos
+```
+
+Confirm that Certbot reports certificate files under
+`/etc/letsencrypt/live/43.157.224.59/`:
+
+```bash
+sudo certbot certificates
+```
+
+### 3. Enable HTTPS and microphone permission
+
+Install the production configuration only after the trusted certificate exists:
+
+```bash
+sudo install -m 0644 deploy/nginx/vistra.conf /etc/nginx/sites-available/vistra
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+The HTTPS response sends
+`Permissions-Policy: camera=(), geolocation=(), microphone=(self)`. The voice UI
+then requests browser permission from a user click. Both the trusted certificate
+and this policy are needed for microphone access on a public IP.
+
+Set these values in `/etc/vistra/backend.env`, then restart FastAPI:
+
+```dotenv
+FRONTEND_ORIGINS=https://43.157.224.59
+AUTH_COOKIE_SECURE=true
+```
+
+To enable the admin-only backup download page, add the S3 location (the age
+private key must remain offline):
+
+```dotenv
+BACKUP_S3_BUCKET=replace_with_backup_bucket
+BACKUP_S3_REGION=ap-southeast-1
+BACKUP_S3_ROUTINE_PREFIX=routine
+BACKUP_S3_EMERGENCY_PREFIX=emergency
+BACKUP_S3_LIST_LIMIT=200
+```
+
+Attach a copy of `deploy/iam/vistra-backup-read-policy.template.json` to the
+backend IAM identity after replacing `BACKUP_BUCKET_NAME`. The policy is
+read-only: it permits listing the two backup prefixes and downloading their
+encrypted objects, but not upload, overwrite, or deletion.
+
+```bash
+sudo systemctl restart vistra-backend
+```
+
+### 4. Automate six-day certificate renewal
+
+Install the deploy hook so Nginx validates its configuration and reloads after
+each successful renewal:
+
+```bash
+sudo install -D -m 0755 deploy/certbot/renew-nginx.sh \
+  /etc/letsencrypt/renewal-hooks/deploy/vistra-reload-nginx
+sudo certbot renew --dry-run
+sudo /etc/letsencrypt/renewal-hooks/deploy/vistra-reload-nginx
+systemctl list-timers --all | grep -E 'certbot|snap.certbot'
+```
+
+Enable the timer supplied by the Certbot installation if it is not already
+active (`certbot.timer` for many packages or `snap.certbot.renew.timer` for the
+snap). It must run at least twice daily; `certbot renew` decides when issuance
+is due. Do not replace it with a monthly schedule and do not use
+`--force-renewal` from cron.
+
+```bash
+# Use the unit that exists for your installation:
+sudo systemctl enable --now snap.certbot.renew.timer
+# sudo systemctl enable --now certbot.timer
+```
+
+Validate the final deployment:
+
+```bash
+curl --fail --location https://43.157.224.59/api/config
+openssl s_client -connect 43.157.224.59:443 -servername 43.157.224.59 </dev/null 2>/dev/null \
+  | openssl x509 -noout -issuer -dates -ext subjectAltName
+```
+
+Port 80 now serves only ACME challenges and redirects all other requests to the
+HTTPS IP URL.

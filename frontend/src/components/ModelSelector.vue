@@ -19,14 +19,50 @@ function optionKey(provider, model) {
   return `${encodeURIComponent(provider)}::${encodeURIComponent(model)}`
 }
 
+function isFreeModel(model) {
+  return model?.free === true || /(?::free|-free)$/i.test(model?.id || '')
+}
+
+function providerHasFreeModels(provider) {
+  return (provider?.models || []).some(isFreeModel)
+}
+
+function providerLabel(provider) {
+  return `${provider.name}${providerHasFreeModels(provider) ? ' · FREE models' : ''}`
+}
+
+function modelLabel(model) {
+  const labels = [model.id]
+  if (isFreeModel(model)) labels.push('FREE')
+  if (model.reasoning) labels.push('reasoning')
+  return labels.join(' · ')
+}
+
+const sortedProviders = computed(() =>
+  [...(props.catalog?.providers || [])].sort((left, right) => {
+    const freeDifference = Number(providerHasFreeModels(right)) - Number(providerHasFreeModels(left))
+    if (freeDifference) return freeDifference
+    const currentDifference = Number(right.current === true) - Number(left.current === true)
+    if (currentDifference) return currentDifference
+    return left.name.localeCompare(right.name)
+  }),
+)
+
+function sortedModels(provider) {
+  return [...(provider.models || [])].sort((left, right) => {
+    const freeDifference = Number(isFreeModel(right)) - Number(isFreeModel(left))
+    return freeDifference || left.id.localeCompare(right.id)
+  })
+}
+
 const availableSelections = computed(() => {
   const selections = new Map()
-  for (const provider of props.catalog?.providers || []) {
-    for (const model of provider.models || []) {
+  for (const provider of sortedProviders.value) {
+    for (const model of sortedModels(provider)) {
       selections.set(optionKey(provider.id, model.id), {
         provider: provider.id,
         model: model.id,
-        label: `${provider.name} · ${model.id}`,
+        label: `${provider.name} · ${modelLabel(model)}`,
       })
     }
   }
@@ -39,8 +75,14 @@ const selectedKey = computed(() => {
 })
 
 const defaultLabel = computed(() => {
-  const model = props.catalog?.active_model
-  return model ? `Default · ${model}` : 'Hermes default'
+  const modelId = props.catalog?.active_model
+  const provider = props.catalog?.providers?.find(
+    (item) => item.id === props.catalog?.active_provider,
+  )
+  const model = provider?.models?.find((item) => item.id === modelId)
+  return modelId
+    ? `Default · ${modelId}${isFreeModel(model || { id: modelId }) ? ' · FREE' : ''}`
+    : 'Hermes default'
 })
 
 const selectedLabel = computed(() => {
@@ -61,30 +103,30 @@ function handleSelection(event) {
 
 <template>
   <div
-    class="ml-2 flex min-w-0 items-center rounded-xl border border-line bg-canvas/70 p-1 dark:border-[#304239] dark:bg-[#14201b]"
+    class="ml-2 flex min-w-0 items-center rounded-xl border border-line bg-canvas/70 p-1 dark:border-[#426f4f] dark:bg-[#214e3d]"
     :title="error || `Model: ${selectedLabel}`"
   >
-    <Cpu :size="15" class="ml-1 hidden shrink-0 text-brand-700 dark:text-[#7ec9ad] sm:block" />
+    <Cpu :size="15" class="ml-1 hidden shrink-0 text-brand-700 dark:text-[#b3cb76] sm:block" />
     <label class="sr-only" for="hermes-model-selector">Hermes model</label>
     <select
       id="hermes-model-selector"
       :value="selectedKey"
       :disabled="disabled || loading"
-      class="h-8 w-28 min-w-0 truncate bg-transparent px-2 text-[11px] font-medium text-copy outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:text-[#edf4f0] sm:w-56"
+      class="h-8 w-28 min-w-0 truncate bg-transparent px-2 text-[11px] font-medium text-copy outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:text-[#f2f5ea] sm:w-56"
       @change="handleSelection"
     >
       <option value="">{{ defaultLabel }}</option>
       <optgroup
-        v-for="provider in catalog?.providers || []"
+        v-for="provider in sortedProviders"
         :key="provider.id"
-        :label="provider.name"
+        :label="providerLabel(provider)"
       >
         <option
-          v-for="model in provider.models"
+          v-for="model in sortedModels(provider)"
           :key="`${provider.id}:${model.id}`"
           :value="optionKey(provider.id, model.id)"
         >
-          {{ model.id }}{{ model.reasoning ? ' · reasoning' : '' }}
+          {{ modelLabel(model) }}
         </option>
       </optgroup>
     </select>
@@ -97,7 +139,7 @@ function handleSelection(event) {
     <button
       type="button"
       :disabled="disabled || loading"
-      class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-white hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-[#1b2a23] dark:hover:text-[#9edbc4] sm:inline-flex"
+      class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-white hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-[#295f4b] dark:hover:text-[#c9de98] sm:inline-flex"
       aria-label="Refresh Hermes models"
       title="Refresh models from Hermes"
       @click="emit('refresh')"

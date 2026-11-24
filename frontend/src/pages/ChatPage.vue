@@ -10,7 +10,7 @@ defineProps({
   activeConversation: { type: Object, default: null },
   activeId: { type: String, default: null },
   title: { type: String, default: 'New chat' },
-  appName: { type: String, default: 'TI Junior App' },
+  appName: { type: String, default: 'IMAJIN' },
   theme: { type: String, default: 'dark' },
   sidebarCollapsed: Boolean,
   mobileSidebarOpen: Boolean,
@@ -47,12 +47,12 @@ defineEmits([
 </script>
 
 <template>
-  <div class="flex h-[100dvh] overflow-hidden bg-canvas text-copy dark:bg-[#0b1210] dark:text-[#edf4f0]">
+  <div class="flex h-[100dvh] overflow-hidden bg-canvas text-copy dark:bg-[#17362b] dark:text-[#f2f5ea]">
     <Transition name="fade">
       <button
         v-if="mobileSidebarOpen"
         type="button"
-        class="fixed inset-0 z-40 bg-[#101a15]/35 backdrop-blur-[1px] lg:hidden"
+        class="fixed inset-0 z-40 bg-[#1a4033]/35 backdrop-blur-[1px] lg:hidden"
         aria-label="Close conversations"
         @click="$emit('close-sidebar')"
       />
@@ -82,7 +82,7 @@ defineEmits([
       @logout="$emit('logout')"
     />
 
-    <main class="flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas dark:bg-[#0b1210]">
+    <main class="flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas dark:bg-[#17362b]">
       <ChatHeader
         :title="title"
         :app-name="appName"

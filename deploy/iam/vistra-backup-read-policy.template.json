@@ -1,0 +1,30 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListEncryptedBackupPrefixes",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::BACKUP_BUCKET_NAME",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "routine",
+            "routine/*",
+            "emergency",
+            "emergency/*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "DownloadEncryptedBackupObjects",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": [
+        "arn:aws:s3:::BACKUP_BUCKET_NAME/routine/*",
+        "arn:aws:s3:::BACKUP_BUCKET_NAME/emergency/*"
+      ]
+    }
+  ]
+}

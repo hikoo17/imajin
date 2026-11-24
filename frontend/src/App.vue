@@ -8,6 +8,7 @@ import { useSpeechRecognition } from './composables/useSpeechRecognition'
 import { useSpeechSynthesis } from './composables/useSpeechSynthesis'
 import { useTheme } from './composables/useTheme'
 import { confirmAction } from './utils/sweetAlert'
+import BackupDownloadsPage from './pages/BackupDownloadsPage.vue'
 import ChatPage from './pages/ChatPage.vue'
 import DevicesPage from './pages/DevicesPage.vue'
 import LoginPage from './pages/LoginPage.vue'
@@ -56,7 +57,7 @@ const {
   stop: stopIot,
 } = useIotDevice({ autoStart: false })
 
-const appName = ref('TI Junior App')
+const appName = ref('IMAJIN')
 const maxMessageLength = ref(65_536)
 const authState = ref('checking')
 const currentUser = ref(null)
@@ -79,6 +80,7 @@ const toast = ref('')
 let toastTimer
 let relistenTimer
 let modelCatalogRequest = 0
+let voiceStartRequest = 0
 
 const MODEL_SELECTION_STORAGE_PREFIX = 'vistra-hermes-model-selection-v1'
 
@@ -129,6 +131,9 @@ const {
   isListening,
   transcript: voiceTranscript,
   speechError: recognitionSpeechError,
+  microphonePermission,
+  microphonePermissionPending,
+  requestMicrophonePermission,
   startListening,
   abortListening,
   clearTranscript,
@@ -321,6 +326,7 @@ function openSecurityPage(section = 'security-overview') {
 }
 
 function endVoiceCall() {
+  voiceStartRequest += 1
   callActive.value = false
   callMuted.value = false
   callError.value = ''
@@ -364,6 +370,7 @@ function enforcePageAccess() {
     'network',
     'vps',
     'users',
+    'backups',
     'security-overview',
     'security-threats',
     'security-incidents',
@@ -435,12 +442,23 @@ function beginVoiceListening() {
   return startListening()
 }
 
-function startVoiceCall() {
+async function startVoiceCall() {
+  if (microphonePermissionPending.value) return
+  const requestId = ++voiceStartRequest
   callError.value = ''
   clearTtsError()
   clearSpeechError()
   if (!voiceRecognitionSupported.value) {
     callError.value = 'Voice recognition is not supported in this browser. Use Chrome or Edge.'
+    return
+  }
+
+  const permissionGranted = await requestMicrophonePermission()
+  if (
+    !permissionGranted ||
+    requestId !== voiceStartRequest ||
+    currentPage.value !== 'voice'
+  ) {
     return
   }
 
@@ -471,7 +489,7 @@ function queueVoiceListening(delay = 350) {
   }, delay)
 }
 
-function toggleCallMicrophone() {
+async function toggleCallMicrophone() {
   if (!callActive.value || voiceIsProcessing.value) return
   if (isListening.value) {
     callMuted.value = true
@@ -479,6 +497,10 @@ function toggleCallMicrophone() {
     return
   }
 
+  if (microphonePermission.value !== 'granted') {
+    const permissionGranted = await requestMicrophonePermission()
+    if (!permissionGranted || !callActive.value) return
+  }
   callMuted.value = false
   beginVoiceListening()
 }
@@ -498,12 +520,12 @@ function replayLastResponse() {
   speakResponse(replayableVoiceResponse.value, lastAssistantEntry.value?.id || 'iot-response')
 }
 
-function retryVoiceCall() {
+async function retryVoiceCall() {
   callError.value = ''
   clearTtsError()
   clearSpeechError()
   if (!callActive.value) {
-    startVoiceCall()
+    await startVoiceCall()
     return
   }
 
@@ -882,7 +904,7 @@ onMounted(async () => {
   window.addEventListener('vistra:unauthorized', handleUnauthorized)
   try {
     const config = await getPublicConfig()
-    appName.value = config.app_name || 'TI Junior App'
+    appName.value = config.app_name || 'IMAJIN'
     maxMessageLength.value = config.max_message_length || 65_536
   } catch {
     // Authentication below reports backend availability when needed.
@@ -911,7 +933,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="h-[100dvh] overflow-hidden bg-canvas text-copy dark:bg-[#0b1210] dark:text-[#edf4f0]">
+  <div class="h-[100dvh] overflow-hidden bg-canvas text-copy dark:bg-[#17362b] dark:text-[#f2f5ea]">
     <div v-if="authState === 'checking'" class="flex h-full items-center justify-center">
       <LoaderCircle :size="24" class="animate-spin text-brand-600" aria-label="Checking session" />
     </div>
@@ -924,6 +946,32 @@ onBeforeUnmount(() => {
       :error="authError"
       @login="handleLogin"
       @toggle-theme="toggleTheme"
+    />
+
+    <BackupDownloadsPage
+      v-else-if="currentPage === 'backups' && isAdmin"
+      :conversations="conversations"
+      :active-id="activeConversationId"
+      :app-name="appName"
+      :theme="theme"
+      :sidebar-collapsed="sidebarCollapsed"
+      :mobile-sidebar-open="mobileSidebarOpen"
+      :current-user="currentUser"
+      @open-sidebar="mobileSidebarOpen = true"
+      @close-sidebar="mobileSidebarOpen = false"
+      @new-chat="newChat"
+      @select-chat="selectChat"
+      @delete-chat="deleteChat"
+      @toggle-theme="toggleTheme"
+      @toggle-sidebar="toggleSidebar"
+      @open-chat="openChatPage"
+      @open-voice="openVoicePage"
+      @open-devices="openDevicesPage"
+      @open-network="openNetworkPage"
+      @open-vps="openVpsPage"
+      @open-users="openUsersPage"
+      @open-security="openSecurityPage"
+      @logout="handleLogout"
     />
 
     <UserManagementPage
@@ -1079,6 +1127,8 @@ onBeforeUnmount(() => {
       :mobile-sidebar-open="mobileSidebarOpen"
       :call-active="callActive"
       :voice-supported="voiceRecognitionSupported"
+      :microphone-permission="microphonePermission"
+      :microphone-permission-pending="microphonePermissionPending"
       :tts-supported="ttsSupported"
       :is-listening="isListening"
       :is-processing="voiceIsProcessing"
@@ -1153,7 +1203,7 @@ onBeforeUnmount(() => {
     <Transition name="toast">
       <div
         v-if="toast"
-        class="fixed right-4 top-4 z-[60] flex max-w-[calc(100vw-2rem)] items-start gap-3 rounded-2xl border border-red-200 bg-white p-4 text-sm text-[#34443c] shadow-soft dark:border-red-950 dark:bg-[#14201b] dark:text-[#edf4f0] sm:max-w-sm"
+        class="fixed right-4 top-4 z-[60] flex max-w-[calc(100vw-2rem)] items-start gap-3 rounded-2xl border border-red-200 bg-white p-4 text-sm text-[#455a4d] shadow-soft dark:border-red-950 dark:bg-[#214e3d] dark:text-[#f2f5ea] sm:max-w-sm"
         role="alert"
       >
         <AlertCircle :size="18" class="mt-0.5 shrink-0 text-red-500" />

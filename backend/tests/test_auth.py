@@ -102,12 +102,12 @@ class AuthApiTests(unittest.IsolatedAsyncioTestCase):
                 httpx.AsyncClient(
                     transport=transport,
                     base_url="http://testserver",
-                    headers={"User-Agent": "Vistra Admin Browser"},
+                    headers={"User-Agent": "IMAJIN Admin Browser"},
                 ) as admin_client,
                 httpx.AsyncClient(
                     transport=transport,
                     base_url="http://testserver",
-                    headers={"User-Agent": "Vistra Employee Browser"},
+                    headers={"User-Agent": "IMAJIN Employee Browser"},
                 ) as employee_client,
             ):
                 await login_admin(admin_client)
@@ -123,7 +123,7 @@ class AuthApiTests(unittest.IsolatedAsyncioTestCase):
                 employee_session = next(
                     item
                     for item in sessions
-                    if item["user_agent"] == "Vistra Employee Browser"
+                    if item["user_agent"] == "IMAJIN Employee Browser"
                 )
 
                 current_revoke = await admin_client.delete(

@@ -1,4 +1,4 @@
-"""Flexible VPS security event monitor for Vistra."""
+"""Flexible VPS security event monitor for IMAJIN."""
 
 __all__ = ["__version__"]
 

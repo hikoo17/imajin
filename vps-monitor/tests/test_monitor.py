@@ -465,6 +465,7 @@ class MikrotikMetricsTests(unittest.TestCase):
         )
 
         self.assertEqual(parse_routeros_duration("1w2d03:04:05"), 788645)
+        self.assertEqual(parse_routeros_duration("1970-01-03 06:02:00"), 194520)
         self.assertEqual(device["identity"], "MikroTik")
         self.assertEqual(sample["cpu_percent"], 4.0)
         self.assertEqual(sample["temperature_celsius"], 65.0)

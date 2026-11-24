@@ -1,4 +1,4 @@
-# Keyza Hermes Agent
+# IMAJIN
 
 A lightweight local text/voice application for a private Hermes Agent, with real-time AWS IoT activity monitoring and alerts from an ESP8266.
 
@@ -104,6 +104,13 @@ same model. Selecting **Hermes default** leaves provider/model routing to the
 current Hermes configuration; this feature never rewrites Hermes credentials or
 server configuration.
 
+Models that Hermes reports as zero-cost are sorted first and marked **FREE** in
+the selector. Recognized free SKUs such as
+`meituan/longcat-2.5-preview:free` are also detected from their `:free` or
+`-free` suffix. The list remains dynamic: only models currently reported as
+authenticated and available by Hermes are shown, so retired free SKUs are not
+hard-coded into the application.
+
 Chat Completions is documented as stateless, so FastAPI forwards the prior `user` and `assistant` messages with every turn. The application's `conversation_id` is only a local correlation ID and is **not** sent to Hermes as an invented JSON parameter. This baseline works without depending on newer Hermes session headers or the Responses API.
 
 Before connecting, verify the installed EC2 version rather than assuming it matches the current documentation:
@@ -185,6 +192,11 @@ AWS_ACCESS_KEY_ID=
 AWS_SECRET_ACCESS_KEY=
 AWS_SESSION_TOKEN=
 AWS_DEFAULT_REGION=us-east-1
+BACKUP_S3_BUCKET=
+BACKUP_S3_REGION=ap-southeast-1
+BACKUP_S3_ROUTINE_PREFIX=routine
+BACKUP_S3_EMERGENCY_PREFIX=emergency
+BACKUP_S3_LIST_LIMIT=200
 AWS_IOT_ENDPOINT=a306oo8k7b8nx7-ats.iot.us-east-1.amazonaws.com
 AWS_IOT_COMMAND_TOPIC=monitoring/esp8266/command
 AWS_IOT_STATUS_TOPIC=monitoring/esp8266/status
@@ -239,13 +251,32 @@ sessions for a user; revoking the current admin session is blocked, while
 **Logout perangkat lain** keeps the current device signed in. Existing databases
 receive the additive session-metadata columns automatically at startup.
 
-- `admin`: Network, VPS, IoT, Security, Chat, Voice, and User management.
+- `admin`: Network, VPS, IoT, Security, Chat, Voice, encrypted Backup Downloads, and User management.
 - `pegawai`: read-only Network, VPS, and IoT monitoring access.
 - The Security section and every `/api/security/*` route are admin-only.
 - Sessions use a random opaque token in an HttpOnly SameSite cookie. Set
   `AUTH_COOKIE_SECURE=true` when serving the application through HTTPS.
 
 `backend/.env` is ignored by Git. Never add the key to `frontend/.env*` or any variable beginning with `VITE_`; Vite variables are visible to browsers.
+
+### Encrypted backup downloads
+
+When `BACKUP_S3_BUCKET` is configured, admins can use `#/backups` to list and
+download the existing `.age` archives without opening AWS Console. FastAPI
+proxies only archive names matching the scheduled/emergency backup convention;
+the browser never receives AWS credentials. Give the backend IAM identity only
+the S3 permissions in
+[`deploy/iam/vistra-backup-read-policy.template.json`](deploy/iam/vistra-backup-read-policy.template.json).
+
+The portal deliberately does not decrypt archives. Keep the age identity
+offline and decrypt a downloaded file on an administrator workstation:
+
+```bash
+age --decrypt --identity backup.agekey --output backup.tar.gz backup.age
+```
+
+Do not copy the age private key into the repository, frontend, VPS application
+directory, or `/etc/vistra/backend.env`.
 
 The key in `backend/.env` must match the EC2 Hermes `API_SERVER_KEY`. If rotating the existing key, update the existing Hermes configuration and restart its currently configured gateway/service using the same service-management method already used on that server. Do not replace unrelated Hermes settings.
 
@@ -348,7 +379,7 @@ Attach and activate that certificate in AWS IoT Core. Certificate policy permiss
 events from journald and application log files. It publishes the generic
 `activity + area` command for Arduino and a detailed event to
 `monitoring/security/alert` for the dashboard. Its companion timers publish the
-bounded VPS performance history and clear only the isolated Vistra cache. See
+bounded VPS performance history and clear only the isolated IMAJIN cache. See
 [`vps-monitor/README.md`](vps-monitor/README.md) for rule configuration, the
 least-privilege IAM/mTLS options, dry-run validation, and installation. The
 repository also includes `scripts/provision-vps-monitor.ps1`, which provisions
@@ -511,6 +542,11 @@ Voice input is sent to Hermes as conversation text. Device outputs are not manua
 
 Voice Mode is opt-in: merely opening the voice page does not start the microphone or audio. Chrome and Edge provide the best desktop support. Browsers without Speech Recognition show a graceful link back to text chat. Browser vendors may process speech through their own speech service; microphone audio is not sent to this project, FastAPI, EC2, or Hermes.
 
+Starting a voice call explicitly requests browser microphone permission through
+`getUserMedia`, immediately closes the permission-check stream, and starts speech
+recognition only after access is granted. This requires HTTPS or a localhost
+origin; ordinary public HTTP pages cannot receive microphone permission.
+
 ## Local API
 
 ### `GET /api/health`
@@ -575,7 +611,8 @@ Returns only browser-safe display configuration. It never includes URLs, API key
 Returns a bounded browser-safe view of authenticated, currently available
 provider/model pairs from Hermes. `GET /api/models?refresh=true` asks Hermes to
 refresh its provider model cache first. Provider credentials, endpoint URLs, and
-other Hermes configuration are never returned to the browser.
+other Hermes configuration are never returned to the browser. Each model has a
+browser-safe `free` flag used by the selector's **FREE** label and ordering.
 
 ### Admin session API
 
@@ -598,7 +635,8 @@ returned to the login page without requiring a full page reload.
 
 ### Security API (admin only)
 
-- `GET /api/security/overview` — today metrics, 24-hour trend, and recent feed.
+- `GET /api/security/overview` — today metrics, active-incident count,
+  highest-priority active incident, 24-hour trend, and recent feed.
 - `GET /api/security/events` — paginated normalized live-feed events.
 - `GET /api/security/incidents` — filtered, searchable incidents.
 - `GET /api/security/incidents/{id}` — evidence and audit history.
@@ -615,6 +653,11 @@ returned to the login page without requiring a full page reload.
 
 All list query values are validated and bounded. Session cookies are required,
 employees receive `403`, and raw excerpts never appear in the overview feed.
+Security Overview highlights the highest-severity active incident and opens a
+guided response drawer with evidence, a rule-specific manual playbook, workflow
+actions, and an audit timeline. An incident cannot be marked resolved while the
+collector still reports its detection state as active; false positives can still
+be closed explicitly. The interface does not claim to block or isolate systems.
 
 ### VPS monitoring API (authenticated)
 
@@ -763,11 +806,11 @@ Production templates are under [`deploy/`](deploy/):
   service account; and
 - runtime secrets stay outside the checkout in `/etc/vistra/backend.env`.
 
-For temporary access by public IP over HTTP, include that exact origin in
-`FRONTEND_ORIGINS` and use `AUTH_COOKIE_SECURE=false`. Move to trusted HTTPS and
-set `AUTH_COOKIE_SECURE=true` before treating the deployment as production.
-Speech recognition may be unavailable over plain HTTP because browsers usually
-require a secure context for microphone access.
+The production template uses a trusted Let's Encrypt certificate for the bare
+public IP; no domain is required. Follow [`deploy/README.md`](deploy/README.md)
+to bootstrap the HTTP-01 challenge before enabling the TLS template. Then set
+`FRONTEND_ORIGINS=https://43.157.224.59` and `AUTH_COOKIE_SECURE=true`.
+Trusted HTTPS is required for public-IP microphone access.
 
 For a Python syntax check:
 
@@ -823,6 +866,16 @@ The agent exceeded `HERMES_REQUEST_TIMEOUT`. Tool-heavy tasks can take longer; i
 ### `429 Hermes is busy`
 
 Wait briefly and use Retry. Hermes may have reached its concurrent-run or provider rate limit.
+For an interactive web deployment, avoid letting a failed provider hold the
+conversation queue through Hermes' multi-minute recovery ladder:
+
+```bash
+hermes config set agent.auto_recovery_cycles 0
+systemctl --user restart hermes-gateway
+```
+
+Hermes still performs its normal bounded API retries before returning the error,
+and the user can immediately select another available model.
 
 ### Vue reports a proxy/network error
 
@@ -847,7 +900,9 @@ History belongs to that browser profile and origin (`localhost` and `127.0.0.1` 
 - Open the lock/site-controls icon beside the browser address and set **Microphone** to **Allow**.
 - In Windows, open **Settings → Privacy & security → Microphone** and allow microphone access for desktop apps.
 - Reload the page, select **Voice**, and press Retry.
-- Use `localhost` or `127.0.0.1`; microphone APIs may be blocked on ordinary insecure HTTP origins.
+- For local use, open `localhost` or `127.0.0.1`. For the VPS, use the trusted
+  `https://43.157.224.59` URL; browsers block microphone access on ordinary
+  public HTTP origins.
 
 ### Voice recognition is unsupported
 

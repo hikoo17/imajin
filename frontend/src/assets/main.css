@@ -7,8 +7,8 @@
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  color: #17231e;
-  background: #f7f9f8;
+  color: #17362b;
+  background: #f4f6f0;
 }
 
 * {
@@ -25,11 +25,11 @@ body,
 body {
   min-width: 320px;
   overflow: hidden;
-  background: #f7f9f8;
+  background: #f4f6f0;
 }
 
 .dark body {
-  background: #0b1210;
+  background: #17362b;
 }
 
 button,
@@ -38,16 +38,16 @@ textarea {
 }
 
 ::selection {
-  background: rgba(22, 139, 98, 0.2);
+  background: rgba(86, 127, 56, 0.2);
 }
 
 * {
-  scrollbar-color: #cbd8d1 transparent;
+  scrollbar-color: #d0dbc7 transparent;
   scrollbar-width: thin;
 }
 
 .dark * {
-  scrollbar-color: #34473e transparent;
+  scrollbar-color: #4b7058 transparent;
 }
 
 .vistra-swal-form {
@@ -68,7 +68,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  color: #46544d;
+  color: #45584b;
   font-size: 0.7rem;
   font-weight: 650;
 }
@@ -77,27 +77,27 @@ textarea {
 .vistra-swal-field select {
   width: 100%;
   height: 2.55rem;
-  border: 1px solid #dce6e0;
+  border: 1px solid #dce5d5;
   border-radius: 0.75rem;
   outline: none;
   background: #fff;
   padding: 0 0.75rem;
-  color: #17231d;
+  color: #17362b;
   font: inherit;
   font-weight: 400;
 }
 
 .vistra-swal-field input:focus,
 .vistra-swal-field select:focus {
-  border-color: #168b62;
-  box-shadow: 0 0 0 4px rgba(22, 139, 98, 0.1);
+  border-color: #567f38;
+  box-shadow: 0 0 0 4px rgba(86, 127, 56, 0.1);
 }
 
 .vistra-swal-field input:disabled,
 .vistra-swal-field select:disabled {
   cursor: not-allowed;
-  background: #f3f6f4;
-  color: #7d8b84;
+  background: #f1f4ec;
+  color: #7b8878;
   opacity: 0.8;
 }
 
@@ -105,35 +105,35 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  color: #66756d;
+  color: #687568;
   font-size: 0.75rem;
 }
 
 .vistra-swal-check input {
   width: 1rem;
   height: 1rem;
-  accent-color: #168b62;
+  accent-color: #567f38;
 }
 
 .dark .vistra-swal-field {
-  color: #cbd8d1;
+  color: #d0dbc7;
 }
 
 .dark .vistra-swal-field input,
 .dark .vistra-swal-field select {
-  border-color: #304239;
-  background: #14201b;
-  color: #edf4f0;
+  border-color: #426f4f;
+  background: #214e3d;
+  color: #f2f5ea;
 }
 
 .dark .vistra-swal-field input:disabled,
 .dark .vistra-swal-field select:disabled {
-  background: #0f1915;
-  color: #81958a;
+  background: #193d30;
+  color: #acb9a4;
 }
 
 .dark .vistra-swal-check {
-  color: #91a49a;
+  color: #b0bda8;
 }
 
 .swal2-popup {
@@ -159,7 +159,7 @@ textarea {
 .vistra-swal-user-modal .vistra-swal-user-modal-title {
   width: 100%;
   margin: 0 !important;
-  border-bottom: 1px solid #e3ebe6;
+  border-bottom: 1px solid #e4eadf;
   padding: 1.15rem 1.4rem !important;
   font-size: 1.05rem !important;
   line-height: 1.45 !important;
@@ -180,7 +180,7 @@ textarea {
   justify-content: flex-end;
   width: 100%;
   margin: 0 !important;
-  border-top: 1px solid #e3ebe6;
+  border-top: 1px solid #e4eadf;
   padding: 0.9rem 1.4rem !important;
 }
 
@@ -191,7 +191,7 @@ textarea {
 
 .dark .vistra-swal-user-modal .vistra-swal-user-modal-title,
 .dark .vistra-swal-user-modal .vistra-swal-user-modal-actions {
-  border-color: #2b3d34;
+  border-color: #396a4a;
 }
 
 @media (max-width: 520px) {
@@ -216,7 +216,7 @@ textarea {
   width: 0.38rem;
   height: 0.38rem;
   border-radius: 9999px;
-  background: #168b62;
+  background: #567f38;
   animation: typing-pulse 1.2s infinite ease-in-out;
 }
 
@@ -311,14 +311,14 @@ textarea {
 
 .markdown-body {
   min-width: 0;
-  color: #25322c;
+  color: #2f493d;
   font-size: 0.9375rem;
   line-height: 1.75;
   overflow-wrap: anywhere;
 }
 
 .dark .markdown-body {
-  color: #dce7e1;
+  color: #dbe5d3;
 }
 
 .markdown-body > :first-child {
@@ -343,7 +343,7 @@ textarea {
 .markdown-body h3,
 .markdown-body h4 {
   margin: 1.5rem 0 0.65rem;
-  color: #17231e;
+  color: #17362b;
   font-weight: 650;
   line-height: 1.3;
   letter-spacing: -0.018em;
@@ -353,7 +353,7 @@ textarea {
 .dark .markdown-body h2,
 .dark .markdown-body h3,
 .dark .markdown-body h4 {
-  color: #f4f8f6;
+  color: #f5f7f1;
 }
 
 .markdown-body h1 {
@@ -392,52 +392,52 @@ textarea {
 }
 
 .markdown-body a {
-  color: #116b4d;
+  color: #3c6d38;
   text-decoration: underline;
-  text-decoration-color: #9bcab7;
+  text-decoration-color: #b7cd80;
   text-underline-offset: 3px;
 }
 
 .dark .markdown-body a {
-  color: #71c6a7;
+  color: #a4c464;
   text-decoration-color: #345848;
 }
 
 .markdown-body blockquote {
-  border-left: 3px solid #99cdb8;
+  border-left: 3px solid #b5ce7c;
   padding: 0.15rem 0 0.15rem 1rem;
-  color: #64736b;
+  color: #667266;
 }
 
 .dark .markdown-body blockquote {
-  border-color: #315c49;
-  color: #9aaba2;
+  border-color: #4c714f;
+  color: #adbaa5;
 }
 
 .markdown-body hr {
   margin: 1.5rem 0;
   border: 0;
-  border-top: 1px solid #e8eeea;
+  border-top: 1px solid #dfe6d9;
 }
 
 .dark .markdown-body hr {
-  border-color: #25352d;
+  border-color: #315f45;
 }
 
 .markdown-body :not(pre) > code {
-  border: 1px solid #dce8e1;
+  border: 1px solid #dce6d4;
   border-radius: 0.4rem;
-  background: #f3faf6;
+  background: #f3f7eb;
   padding: 0.12rem 0.35rem;
-  color: #116b4d;
+  color: #3c6d38;
   font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   font-size: 0.84em;
 }
 
 .dark .markdown-body :not(pre) > code {
-  border-color: #2c4036;
-  background: #14201b;
-  color: #a7dbc7;
+  border-color: #3b6a4b;
+  background: #214e3d;
+  color: #cbdf9a;
 }
 
 .code-shell {
@@ -456,7 +456,7 @@ textarea {
   justify-content: space-between;
   border-bottom: 1px solid #27272a;
   padding: 0 0.75rem;
-  color: #a1a1aa;
+  color: #a8afa2;
   font-size: 0.7rem;
   text-transform: lowercase;
 }
@@ -467,7 +467,7 @@ textarea {
   gap: 0.35rem;
   border-radius: 0.4rem;
   padding: 0.3rem 0.45rem;
-  color: #a1a1aa;
+  color: #a8afa2;
   transition: color 150ms ease, background 150ms ease;
 }
 
@@ -507,12 +507,12 @@ textarea {
 .table-scroll {
   max-width: 100%;
   overflow-x: auto;
-  border: 1px solid #e8eeea;
+  border: 1px solid #dfe6d9;
   border-radius: 0.65rem;
 }
 
 .dark .table-scroll {
-  border-color: #2c4036;
+  border-color: #3b6a4b;
 }
 
 .markdown-body table {
@@ -523,7 +523,7 @@ textarea {
 
 .markdown-body th,
 .markdown-body td {
-  border-bottom: 1px solid #e8eeea;
+  border-bottom: 1px solid #dfe6d9;
   padding: 0.65rem 0.8rem;
   text-align: left;
   white-space: nowrap;
@@ -531,18 +531,18 @@ textarea {
 
 .dark .markdown-body th,
 .dark .markdown-body td {
-  border-color: #25352d;
+  border-color: #315f45;
 }
 
 .markdown-body th {
-  background: #f3faf6;
-  color: #355047;
+  background: #f3f7eb;
+  color: #4e6555;
   font-weight: 600;
 }
 
 .dark .markdown-body th {
-  background: #14201b;
-  color: #c6d5cd;
+  background: #214e3d;
+  color: #d0ddc6;
 }
 
 .markdown-body tr:last-child td {

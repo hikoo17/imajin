@@ -85,10 +85,41 @@ def _cookie_name() -> str:
     return value
 
 
-def _aws_region() -> str:
-    value = os.getenv("AWS_DEFAULT_REGION", "us-east-1").strip()
+def _region(name: str, default: str) -> str:
+    value = os.getenv(name, default).strip()
     if not re.fullmatch(r"[a-z]{2}(?:-gov)?-[a-z]+-\d", value):
-        raise ValueError("AWS_DEFAULT_REGION is not a valid AWS region name")
+        raise ValueError(f"{name} is not a valid AWS region name")
+    return value
+
+
+def _aws_region() -> str:
+    return _region("AWS_DEFAULT_REGION", "us-east-1")
+
+
+def _backup_s3_bucket() -> str:
+    value = os.getenv("BACKUP_S3_BUCKET", "").strip()
+    if not value:
+        return ""
+    if (
+        len(value) < 3
+        or len(value) > 63
+        or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*[a-z0-9]", value)
+        or ".." in value
+    ):
+        raise ValueError("BACKUP_S3_BUCKET is not a valid S3 bucket name")
+    return value
+
+
+def _backup_s3_prefix(name: str, default: str) -> str:
+    value = os.getenv(name, default).strip().strip("/")
+    if (
+        not value
+        or len(value) > 128
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9/_-]*", value)
+        or "//" in value
+        or any(part in {".", ".."} for part in value.split("/"))
+    ):
+        raise ValueError(f"{name} contains unsupported characters")
     return value
 
 
@@ -211,6 +242,11 @@ class Settings:
     aws_iot_publish_timeout: float
     aws_iot_command_min_interval: float
     aws_iot_metrics_history_limit: int
+    backup_s3_bucket: str
+    backup_s3_region: str
+    backup_s3_routine_prefix: str
+    backup_s3_emergency_prefix: str
+    backup_s3_list_limit: int
     vps_metrics_retention_days: int
     vps_metrics_stale_seconds: int
     mikrotik_metrics_retention_days: int
@@ -261,6 +297,10 @@ class Settings:
                 self.aws_iot_root_ca_path,
             )
         )
+
+    @property
+    def backup_download_configured(self) -> bool:
+        return bool(self.backup_s3_bucket)
 
 
 @lru_cache(maxsize=1)
@@ -318,6 +358,17 @@ def get_settings() -> Settings:
         ),
         aws_iot_metrics_history_limit=_positive_integer(
             "AWS_IOT_METRICS_HISTORY_LIMIT", 288, maximum=288
+        ),
+        backup_s3_bucket=_backup_s3_bucket(),
+        backup_s3_region=_region("BACKUP_S3_REGION", "ap-southeast-1"),
+        backup_s3_routine_prefix=_backup_s3_prefix(
+            "BACKUP_S3_ROUTINE_PREFIX", "routine"
+        ),
+        backup_s3_emergency_prefix=_backup_s3_prefix(
+            "BACKUP_S3_EMERGENCY_PREFIX", "emergency"
+        ),
+        backup_s3_list_limit=_positive_integer(
+            "BACKUP_S3_LIST_LIMIT", 200, maximum=1000
         ),
         vps_metrics_retention_days=_positive_integer(
             "VPS_METRICS_RETENTION_DAYS", 31, maximum=3650

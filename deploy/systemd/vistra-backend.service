@@ -1,5 +1,5 @@
 [Unit]
-Description=Vistra FastAPI backend
+Description=IMAJIN FastAPI backend
 After=network-online.target mariadb.service
 Wants=network-online.target
 

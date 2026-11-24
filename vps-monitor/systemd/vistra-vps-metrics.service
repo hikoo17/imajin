@@ -1,5 +1,5 @@
 [Unit]
-Description=Publish Vistra VPS performance metrics
+Description=Publish IMAJIN VPS performance metrics
 Wants=network-online.target
 After=network-online.target
 

@@ -21,6 +21,7 @@ from models.auth import User
 from routes.admin_sessions import router as admin_sessions_router
 from routes.admin_users import router as admin_users_router
 from routes.auth import router as auth_router
+from routes.backups import router as backups_router
 from routes.iot import router as iot_router
 from routes.mikrotik import router as mikrotik_router
 from routes.security import router as security_router
@@ -41,6 +42,7 @@ from services.hermes import (
 from services.iot_websocket import IotWebSocketManager
 from services.mikrotik_monitoring import MikrotikMonitoringService
 from services.auth import get_current_user, require_admin, seed_initial_users
+from services.backups import BackupService
 from services.security import SecurityIngestionService, cleanup_security_data
 from services.security_integrations import SecurityIntegrationRegistry
 from services.security_rules import seed_detection_rules
@@ -142,13 +144,14 @@ class HealthResponse(BaseModel):
 
 
 class PublicConfigResponse(BaseModel):
-    app_name: str = "TI Junior App"
+    app_name: str = "IMAJIN"
     model: str
     max_message_length: int
 
 
 class ModelOptionResponse(BaseModel):
     id: str
+    free: bool
     reasoning: bool
     fast: bool
     can_disable_reasoning: bool
@@ -233,6 +236,7 @@ async def lifespan(app: FastAPI):
 
     app.state.settings = settings
     app.state.hermes = HermesService(settings)
+    app.state.backups = BackupService(settings)
     app.state.iot_websockets = websocket_manager
     app.state.security_websockets = security_websocket_manager
     app.state.security_ingestion = security_ingestion
@@ -256,7 +260,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="TI Junior App API",
+    title="IMAJIN API",
     version="1.3.0",
     docs_url="/docs",
     redoc_url=None,
@@ -285,6 +289,7 @@ async def verify_browser_origin(request: Request, call_next):
 app.include_router(auth_router)
 app.include_router(admin_users_router)
 app.include_router(admin_sessions_router)
+app.include_router(backups_router)
 app.include_router(iot_router)
 app.include_router(mikrotik_router)
 app.include_router(vps_router)

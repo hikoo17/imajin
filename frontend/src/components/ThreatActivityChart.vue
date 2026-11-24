@@ -40,13 +40,13 @@ function hourLabel(value) {
 </script>
 
 <template>
-  <section class="rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#293b32] dark:bg-[#111c17]" aria-labelledby="threat-chart-title">
+  <section class="rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#356845] dark:bg-[#1d4436]" aria-labelledby="threat-chart-title">
     <div class="flex items-center justify-between gap-3">
       <div>
-        <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#7ec9ad]">Activity</p>
+        <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#b3cb76]">Activity</p>
         <h3 id="threat-chart-title" class="mt-0.5 text-sm font-semibold">Incident trend · 24 hours</h3>
       </div>
-      <span class="text-[10px] text-muted dark:text-[#81958a]">Peak {{ maximum === 1 && !coordinates.some((point) => point.value) ? 0 : maximum }}</span>
+      <span class="text-[10px] text-muted dark:text-[#acb9a4]">Peak {{ maximum === 1 && !coordinates.some((point) => point.value) ? 0 : maximum }}</span>
     </div>
 
     <div v-if="coordinates.length" class="mt-3 overflow-x-auto">
@@ -57,16 +57,16 @@ function hourLabel(value) {
             <stop offset="100%" stop-color="#ef4444" stop-opacity="0" />
           </linearGradient>
         </defs>
-        <line v-for="step in 4" :key="step" :x1="padding.left" :x2="width - padding.right" :y1="padding.top + ((height - padding.top - padding.bottom) * step) / 4" :y2="padding.top + ((height - padding.top - padding.bottom) * step) / 4" stroke="currentColor" class="text-line dark:text-[#26382f]" stroke-width="1" />
+        <line v-for="step in 4" :key="step" :x1="padding.left" :x2="width - padding.right" :y1="padding.top + ((height - padding.top - padding.bottom) * step) / 4" :y2="padding.top + ((height - padding.top - padding.bottom) * step) / 4" stroke="currentColor" class="text-line dark:text-[#356748]" stroke-width="1" />
         <polygon :points="areaPoints" fill="url(#threat-area)" />
         <polyline :points="linePoints" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
         <circle v-for="point in coordinates.filter((_, index) => index % 3 === 0 || index === coordinates.length - 1)" :key="point.timestamp" :cx="point.x" :cy="point.y" r="3" fill="#dc2626">
           <title>{{ hourLabel(point.timestamp) }} · {{ point.value }} incidents</title>
         </circle>
-        <text v-for="point in coordinates.filter((_, index) => index % 6 === 0 || index === coordinates.length - 1)" :key="`label-${point.timestamp}`" :x="point.x" :y="height - 8" text-anchor="middle" class="fill-muted text-[9px] dark:fill-[#81958a]">{{ hourLabel(point.timestamp) }}</text>
+        <text v-for="point in coordinates.filter((_, index) => index % 6 === 0 || index === coordinates.length - 1)" :key="`label-${point.timestamp}`" :x="point.x" :y="height - 8" text-anchor="middle" class="fill-muted text-[9px] dark:fill-[#acb9a4]">{{ hourLabel(point.timestamp) }}</text>
       </svg>
     </div>
-    <div v-else class="mt-3 flex h-48 items-center justify-center rounded-xl bg-canvas text-xs text-muted dark:bg-[#14201b] dark:text-[#81958a]">
+    <div v-else class="mt-3 flex h-48 items-center justify-center rounded-xl bg-canvas text-xs text-muted dark:bg-[#214e3d] dark:text-[#acb9a4]">
       No incident history is available yet.
     </div>
   </section>

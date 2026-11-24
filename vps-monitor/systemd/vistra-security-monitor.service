@@ -1,5 +1,5 @@
 [Unit]
-Description=Vistra VPS Security Monitor
+Description=IMAJIN VPS Security Monitor
 Wants=network-online.target
 After=network-online.target
 

@@ -1,5 +1,5 @@
 [Unit]
-Description=Collect read-only Vistra MikroTik metrics
+Description=Collect read-only IMAJIN MikroTik metrics
 Wants=network-online.target
 After=network-online.target
 

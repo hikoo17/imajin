@@ -8,6 +8,7 @@ const VALID_PAGES = new Set([
   'network',
   'vps',
   'users',
+  'backups',
   'security-overview',
   'security-threats',
   'security-incidents',

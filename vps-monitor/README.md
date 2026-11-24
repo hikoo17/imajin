@@ -1,7 +1,7 @@
-# Vistra Ubuntu VPS Security Collector
+# IMAJIN Ubuntu VPS Security Collector
 
 This directory contains the lightweight collector and deterministic detection
-engine used by the TI Junior App Security Threat Detection module. It is an
+engine used by the IMAJIN Security Threat Detection module. It is an
 extension of the existing VPS monitor, not a separate web application.
 
 ```text

@@ -1,5 +1,5 @@
 [Unit]
-Description=Clear the isolated Vistra application cache
+Description=Clear the isolated IMAJIN application cache
 
 [Service]
 Type=oneshot

@@ -446,10 +446,14 @@ class HermesService:
             capabilities = raw_provider.get("capabilities")
             if not isinstance(capabilities, dict):
                 capabilities = {}
+            pricing = raw_provider.get("pricing")
+            if not isinstance(pricing, dict):
+                pricing = {}
 
             models: list[dict[str, Any]] = []
             seen_models: set[str] = set()
             for raw_model in raw_models[:500]:
+                raw_model_is_free = False
                 if isinstance(raw_model, dict):
                     model_value = (
                         raw_model.get("id")
@@ -457,6 +461,7 @@ class HermesService:
                         or raw_model.get("slug")
                         or raw_model.get("name")
                     )
+                    raw_model_is_free = raw_model.get("free") is True
                 else:
                     model_value = raw_model
                 model_id = cls._catalog_text(model_value, 200)
@@ -466,9 +471,19 @@ class HermesService:
                 model_capabilities = capabilities.get(model_id)
                 if not isinstance(model_capabilities, dict):
                     model_capabilities = {}
+                model_pricing = pricing.get(model_id)
+                if not isinstance(model_pricing, dict):
+                    model_pricing = {}
+                model_id_lower = model_id.lower()
                 models.append(
                     {
                         "id": model_id,
+                        "free": (
+                            raw_model_is_free
+                            or model_pricing.get("free") is True
+                            or model_id_lower.endswith(":free")
+                            or model_id_lower.endswith("-free")
+                        ),
                         "reasoning": model_capabilities.get("reasoning") is True,
                         "fast": model_capabilities.get("fast") is True,
                         "can_disable_reasoning": model_capabilities.get(

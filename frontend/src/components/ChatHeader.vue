@@ -11,7 +11,7 @@ defineProps({
   },
   appName: {
     type: String,
-    default: 'TI Junior App',
+    default: 'IMAJIN',
   },
   theme: {
     type: String,
@@ -41,12 +41,12 @@ defineEmits([
 
 <template>
   <header
-    class="flex h-[68px] shrink-0 items-center border-b border-line bg-white/95 px-3 backdrop-blur-xl dark:border-[#24352d] dark:bg-[#0d1612]/95 sm:px-6 lg:px-8"
+    class="flex h-[68px] shrink-0 items-center border-b border-line bg-white/95 px-3 backdrop-blur-xl dark:border-[#315f45] dark:bg-[#16382c]/95 sm:px-6 lg:px-8"
   >
     <MobileBrandMark :app-name="appName" class="mr-auto" @open-sidebar="$emit('open-sidebar')" />
     <div class="hidden min-w-0 flex-1 lg:block">
-      <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#7ec9ad]">Chat</p>
-      <h2 class="mt-0.5 truncate text-sm font-semibold text-copy dark:text-[#edf4f0]">{{ title }}</h2>
+      <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#b3cb76]">Chat</p>
+      <h2 class="mt-0.5 truncate text-sm font-semibold text-copy dark:text-[#f2f5ea]">{{ title }}</h2>
     </div>
     <ModelSelector
       :catalog="modelCatalog"
@@ -60,7 +60,7 @@ defineEmits([
     <AccountMenu :user="currentUser" @manage-users="$emit('open-users')" @logout="$emit('logout')" />
     <button
       type="button"
-      class="ml-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-brand-50 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:text-[#8ea097] dark:hover:bg-brand-600/10 dark:hover:text-[#9edbc4]"
+      class="ml-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-brand-50 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:text-[#adb9a4] dark:hover:bg-brand-600/10 dark:hover:text-[#c9de98]"
       :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'"
       :title="theme === 'dark' ? 'Light mode' : 'Dark mode'"
       @click="$emit('toggle-theme')"

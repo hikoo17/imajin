@@ -44,6 +44,7 @@ class StubHermesService:
                     "models": [
                         {
                             "id": "gemini-3.6-flash",
+                            "free": False,
                             "reasoning": True,
                             "fast": False,
                             "can_disable_reasoning": False,
@@ -128,7 +129,7 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(set(response.json()), {"app_name", "model", "max_message_length"})
-        self.assertEqual(response.json()["app_name"], "TI Junior App")
+        self.assertEqual(response.json()["app_name"], "IMAJIN")
 
     async def test_health_reports_hermes_connectivity(self) -> None:
         async with api_client(StubHermesService()) as client:
@@ -149,6 +150,7 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
             response.json()["providers"][0]["models"][0]["id"],
             "gemini-3.6-flash",
         )
+        self.assertFalse(response.json()["providers"][0]["models"][0]["free"])
 
     async def test_chat_forwards_explicit_history(self) -> None:
         stub = StubHermesService()
