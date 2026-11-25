@@ -153,6 +153,8 @@ class IncidentGuidanceResponse(BaseModel):
     incident_uid: str
     generated_at: datetime
     generated_by: Literal["hermes"]
+    provider: str
+    model: str
     summary: str
     actions: list[str] = Field(min_length=1, max_length=5)
     verification: list[str] = Field(default_factory=list, max_length=4)

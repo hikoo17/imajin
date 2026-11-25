@@ -32,9 +32,29 @@ class StubIotRules:
 class StubHermesGuidance:
     def __init__(self) -> None:
         self.messages: list[dict[str, str]] = []
+        self.provider: str | None = None
+        self.model: str | None = None
 
-    async def create_chat_completion(self, messages, **_kwargs) -> str:
+    async def get_model_catalog(self, *, force_refresh: bool = False) -> dict:
+        assert force_refresh
+        return {
+            "active_provider": "nous",
+            "active_model": "retired-model:free",
+            "providers": [
+                {
+                    "id": "nous",
+                    "current": True,
+                    "models": [
+                        {"id": "working-model:free", "free": True, "fast": False}
+                    ],
+                }
+            ],
+        }
+
+    async def create_chat_completion(self, messages, *, provider=None, model=None) -> str:
         self.messages = messages
+        self.provider = provider
+        self.model = model
         return """{
           "summary": "Percobaan SSH berulang terdeteksi dari satu sumber.",
           "actions": [
@@ -243,7 +263,11 @@ class SecurityApiTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["generated_by"], "hermes")
+        self.assertEqual(response.json()["provider"], "nous")
+        self.assertEqual(response.json()["model"], "working-model:free")
         self.assertEqual(len(response.json()["actions"]), 3)
+        self.assertEqual(hermes.provider, "nous")
+        self.assertEqual(hermes.model, "working-model:free")
         self.assertIn("untrusted telemetry", hermes.messages[0]["content"])
         self.assertIn("INCIDENT_DATA", hermes.messages[1]["content"])
         self.assertNotIn('"evidence":', hermes.messages[1]["content"])

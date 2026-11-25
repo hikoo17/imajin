@@ -40,6 +40,7 @@ from services.aws_iot import AwsIotError
 from services.hermes import (
     HermesAuthenticationError,
     HermesInvalidResponseError,
+    HermesModelNotAvailableError,
     HermesNotConfiguredError,
     HermesRateLimitError,
     HermesTimeoutError,
@@ -188,6 +189,50 @@ def _parse_incident_guidance(reply: str) -> dict:
     }
 
 
+def _guidance_model_candidates(catalog: dict) -> list[tuple[str, str]]:
+    providers = catalog.get("providers")
+    if not isinstance(providers, list):
+        raise HermesInvalidResponseError("Hermes returned an invalid model catalog")
+
+    active_provider = catalog.get("active_provider")
+    active_model = catalog.get("active_model")
+    candidates: list[tuple[str, str, bool, bool, bool]] = []
+    for provider in providers:
+        if not isinstance(provider, dict) or not isinstance(provider.get("id"), str):
+            continue
+        provider_id = provider["id"]
+        models = provider.get("models")
+        if not isinstance(models, list):
+            continue
+        for model in models:
+            if not isinstance(model, dict) or not isinstance(model.get("id"), str):
+                continue
+            model_id = model["id"]
+            candidates.append(
+                (
+                    provider_id,
+                    model_id,
+                    provider_id == active_provider and model_id == active_model,
+                    provider.get("current") is True,
+                    model.get("free") is True,
+                )
+            )
+
+    candidates.sort(
+        key=lambda item: (
+            not item[2],
+            not item[3],
+            not item[4],
+        )
+    )
+    selections = [(provider, model) for provider, model, *_ in candidates]
+    if not selections:
+        raise HermesModelNotAvailableError(
+            "Hermes has no authenticated model available for incident guidance"
+        )
+    return selections
+
+
 def _guidance_http_error(exc: Exception) -> HTTPException:
     if isinstance(exc, HermesNotConfiguredError):
         return HTTPException(status_code=503, detail="Hermes API belum dikonfigurasi")
@@ -197,10 +242,14 @@ def _guidance_http_error(exc: Exception) -> HTTPException:
         return HTTPException(status_code=429, detail="Hermes sedang sibuk. Coba lagi sebentar.")
     if isinstance(exc, HermesTimeoutError):
         return HTTPException(status_code=504, detail="Respons Hermes terlalu lama")
-    if isinstance(exc, HermesUnavailableError):
+    if isinstance(exc, (HermesUnavailableError, HermesModelNotAvailableError)):
         return HTTPException(
             status_code=503,
-            detail="Hermes tidak dapat dijangkau. Periksa layanan VPS dan SSH tunnel.",
+            detail=(
+                "Hermes tidak memiliki model yang tersedia. Coba refresh provider Hermes."
+                if isinstance(exc, HermesModelNotAvailableError)
+                else "Hermes tidak dapat dijangkau. Periksa layanan VPS dan SSH tunnel."
+            ),
         )
     return HTTPException(
         status_code=502,
@@ -580,16 +629,31 @@ async def generate_incident_guidance(
 ) -> dict:
     incident = _incident_or_404(db, incident_id)
     try:
-        reply = await request.app.state.hermes.create_chat_completion(
-            _incident_guidance_messages(incident)
-        )
-        guidance = _parse_incident_guidance(reply)
+        catalog = await request.app.state.hermes.get_model_catalog(force_refresh=True)
+        messages = _incident_guidance_messages(incident)
+        candidate_error: Exception | None = None
+        for provider, model in _guidance_model_candidates(catalog)[:3]:
+            try:
+                reply = await request.app.state.hermes.create_chat_completion(
+                    messages,
+                    provider=provider,
+                    model=model,
+                )
+                guidance = _parse_incident_guidance(reply)
+                break
+            except (HermesModelNotAvailableError, HermesInvalidResponseError) as exc:
+                candidate_error = exc
+        else:
+            raise candidate_error or HermesModelNotAvailableError(
+                "Hermes has no working model available for incident guidance"
+            )
     except (
         HermesNotConfiguredError,
         HermesAuthenticationError,
         HermesRateLimitError,
         HermesTimeoutError,
         HermesUnavailableError,
+        HermesModelNotAvailableError,
         HermesInvalidResponseError,
         HermesUpstreamError,
     ) as exc:
@@ -599,6 +663,8 @@ async def generate_incident_guidance(
         "incident_uid": incident.incident_uid,
         "generated_at": utc_now(),
         "generated_by": "hermes",
+        "provider": provider,
+        "model": model,
         **guidance,
     }
 

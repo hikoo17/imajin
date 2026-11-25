@@ -80,6 +80,7 @@ const priorityTarget = computed(() => {
   }
   return incident.target_service || (incident.destination_port ? `Port ${incident.destination_port}` : 'VPS host')
 })
+const priorityTypeLabel = computed(() => formatIncidentType(priorityIncident.value?.incident_type))
 const priorityIsUrgent = computed(() =>
   ['critical', 'high'].includes(priorityIncident.value?.severity),
 )
@@ -145,6 +146,31 @@ function formatTime(value) {
     second: '2-digit',
   }).format(date)
 }
+
+function formatIncidentType(value) {
+  const type = String(value || '').toLowerCase()
+  const labels = {
+    ssh_brute_force: 'SSH Brute Force',
+    ssh_bruteforce: 'SSH Brute Force',
+    ssh_preauth_failures: 'SSH Pre-auth Failures',
+    ssh_pre_auth_failures: 'SSH Pre-auth Failures',
+    suspicious_port_scan: 'Port Scan',
+    port_scan: 'Port Scan',
+    suspicious_authentication: 'Autentikasi Mencurigakan',
+    sudo_auth_failure: 'Kegagalan Sudo',
+    sensitive_web_path_scan: 'Pemindaian Path Web',
+    firewall_configuration_change: 'Perubahan Firewall',
+    abnormal_cpu_usage: 'Penggunaan CPU Abnormal',
+    critical_service_failure: 'Kegagalan Layanan Kritis',
+  }
+  if (labels[type]) return labels[type]
+  if (!type) return 'Tidak diketahui'
+  return type
+    .split('_')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+}
 </script>
 
 <template>
@@ -184,12 +210,25 @@ function formatTime(value) {
           <h3 id="active-incident-title" class="mt-1.5 truncate text-base font-semibold tracking-[-0.02em] sm:text-lg">
             {{ priorityIncident.title }}
           </h3>
-          <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-[#667064] dark:text-[#c3ccbd]">
-            <span>Sumber: <strong class="font-mono">{{ priorityIncident.source_ip || 'Local host' }}</strong></span>
-            <span>Target: <strong>{{ priorityTarget }}</strong></span>
-            <span>{{ priorityIncident.occurrences }} kejadian</span>
-            <span>Terakhir {{ formatTime(priorityIncident.last_detected) }}</span>
-          </div>
+          <dl class="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <div class="rounded-xl bg-white/60 px-3 py-2.5 dark:bg-black/15">
+              <dt class="text-[8px] font-semibold uppercase tracking-[0.12em] opacity-60">Jenis serangan</dt>
+              <dd class="mt-1 text-xs font-bold">{{ priorityTypeLabel }}</dd>
+            </div>
+            <div class="rounded-xl bg-white/60 px-3 py-2.5 dark:bg-black/15">
+              <dt class="text-[8px] font-semibold uppercase tracking-[0.12em] opacity-60">IP sumber</dt>
+              <dd class="mt-1 truncate font-mono text-[10px] font-semibold">{{ priorityIncident.source_ip || 'Local host' }}</dd>
+            </div>
+            <div class="rounded-xl bg-white/60 px-3 py-2.5 dark:bg-black/15">
+              <dt class="text-[8px] font-semibold uppercase tracking-[0.12em] opacity-60">Target</dt>
+              <dd class="mt-1 truncate text-[10px] font-semibold">{{ priorityTarget }}</dd>
+            </div>
+            <div class="rounded-xl bg-white/60 px-3 py-2.5 dark:bg-black/15">
+              <dt class="text-[8px] font-semibold uppercase tracking-[0.12em] opacity-60">Frekuensi</dt>
+              <dd class="mt-1 text-[10px] font-semibold">{{ priorityIncident.occurrences }} kejadian</dd>
+            </div>
+          </dl>
+          <p class="mt-2 text-[9px] text-[#667064] dark:text-[#c3ccbd]">Terakhir terdeteksi {{ formatTime(priorityIncident.last_detected) }}</p>
           <p class="mt-2 text-[9px] font-medium text-[#707d70] dark:text-[#b0bcaa]">
             Monitoring hanya mendeteksi. Belum ada pemblokiran atau isolasi otomatis.
           </p>
@@ -208,8 +247,11 @@ function formatTime(value) {
             <h3 id="hermes-guidance-title" class="mt-0.5 text-sm font-semibold">Panduan penanganan serangan</h3>
           </div>
         </div>
+        <span v-if="guidance" class="max-w-52 truncate rounded-lg bg-brand-50 px-2.5 py-1.5 text-[8px] font-semibold text-brand-700 dark:bg-brand-600/10 dark:text-[#c1d78a]" :title="`${guidance.provider} · ${guidance.model}`">
+          {{ guidance.provider }} · {{ guidance.model }}
+        </span>
         <button
-          v-if="guidanceError"
+          v-else-if="guidanceError"
           type="button"
           :disabled="guidanceLoading"
           class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[9px] font-semibold text-muted transition hover:bg-brand-50 hover:text-brand-700 disabled:opacity-50 dark:border-[#426f4f] dark:text-[#b0bda8]"
