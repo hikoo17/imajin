@@ -136,16 +136,26 @@ class ThreatTrendPoint(BaseModel):
     low: int
 
 
+class IncidentContainmentResponse(BaseModel):
+    status: Literal["contained", "uncontained"]
+    method: Literal["fail2ban", "firewall"] | None = None
+    observed_at: datetime | None = None
+    summary: str
+
+
 class SecurityOverviewResponse(BaseModel):
     generated_at: datetime
     total_incidents_today: int
     active_incidents: int
+    contained_incidents: int
+    uncontained_incidents: int
     critical_threats: int
     failed_ssh_attempts: int
     unique_suspicious_ips: int
     security_status: Literal["healthy", "monitoring", "elevated", "critical", "offline"]
     trend: list[ThreatTrendPoint]
     priority_incident: SecurityIncidentResponse | None = None
+    priority_containment: IncidentContainmentResponse | None = None
 
 
 class IncidentGuidanceResponse(BaseModel):

@@ -245,6 +245,8 @@ class SecurityApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreaterEqual(overview.json()["failed_ssh_attempts"], 1)
         self.assertNotIn("recent_events", overview.json())
         self.assertEqual(overview.json()["active_incidents"], 2)
+        self.assertEqual(overview.json()["contained_incidents"], 0)
+        self.assertEqual(overview.json()["uncontained_incidents"], 2)
         self.assertEqual(overview.json()["critical_threats"], 1)
         self.assertEqual(
             overview.json()["priority_incident"]["incident_uid"],
@@ -271,6 +273,77 @@ class SecurityApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("untrusted telemetry", hermes.messages[0]["content"])
         self.assertIn("INCIDENT_DATA", hermes.messages[1]["content"])
         self.assertNotIn('"evidence":', hermes.messages[1]["content"])
+
+    async def test_fail2ban_containment_marks_incident_safe_and_skips_hermes(self) -> None:
+        hermes = StubHermesGuidance()
+        now = datetime.now(timezone.utc)
+        first_detected = now.replace(microsecond=0)
+        last_detected = first_detected
+        ban_observed = now.replace(microsecond=500_000)
+        async with security_client(hermes=hermes) as (client, _):
+            app.state.security_ingestion.ingest(
+                {
+                    "schema_version": 2,
+                    "kind": "health",
+                    "collector_id": "vps-test",
+                    "status": "running",
+                    "version": "2.0.0",
+                    "started_at": first_detected.isoformat(),
+                    "observed_at": ban_observed.isoformat(),
+                    "sources": [{"id": "fail2ban-journal", "running": True}],
+                    "capabilities": {},
+                    "snapshot": {},
+                    "diagnostics": {},
+                }
+            )
+            app.state.security_ingestion.ingest(
+                {
+                    **incident_payload(),
+                    "first_detected": first_detected.isoformat(),
+                    "last_detected": last_detected.isoformat(),
+                    "observed_at": last_detected.isoformat(),
+                }
+            )
+            app.state.security_ingestion.ingest(
+                {
+                    "schema_version": 2,
+                    "kind": "event",
+                    "event_uid": "event-fail2ban-ban-test-1",
+                    "collector_id": "vps-test",
+                    "incident_uid": None,
+                    "rule_id": "parse-fail2ban-ban",
+                    "event_type": "fail2ban_ban",
+                    "source": "fail2ban-journal",
+                    "source_ip": "203.0.113.10",
+                    "username": None,
+                    "destination_port": None,
+                    "protocol": None,
+                    "target_service": "ssh",
+                    "severity": "medium",
+                    "classification": "observed",
+                    "action": "observed",
+                    "description": "Fail2ban blocked a source address",
+                    "raw_event": None,
+                    "metadata": {},
+                    "observed_at": ban_observed.isoformat(),
+                }
+            )
+            incidents = await client.get("/api/security/incidents")
+            incident_id = incidents.json()["items"][0]["id"]
+            overview = await client.get("/api/security/overview")
+            guidance = await client.post(
+                f"/api/security/incidents/{incident_id}/guidance"
+            )
+
+        self.assertEqual(overview.status_code, 200)
+        self.assertEqual(overview.json()["contained_incidents"], 1)
+        self.assertEqual(overview.json()["uncontained_incidents"], 0)
+        self.assertEqual(overview.json()["security_status"], "healthy")
+        self.assertEqual(
+            overview.json()["priority_containment"]["method"], "fail2ban"
+        )
+        self.assertEqual(guidance.status_code, 409)
+        self.assertEqual(hermes.messages, [])
 
     async def test_rule_update_publishes_only_fixed_schema_snapshot(self) -> None:
         async with security_client() as (client, iot):

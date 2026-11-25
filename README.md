@@ -657,8 +657,11 @@ returned to the login page without requiring a full page reload.
 
 All list query values are validated and bounded. Session cookies are required
 and employees receive `403`. Security Overview automatically requests guidance
-for the highest-severity active incident. Only bounded incident fields are sent
-to Hermes; raw logs and evidence records are excluded and treated as untrusted
+for the highest-severity active incident that has not been contained. A
+post-detection `fail2ban_ban` event, or a matching UFW block for a port-scan
+incident, is treated as containment evidence; handled incidents count toward the
+safe posture and do not trigger Hermes. Only bounded incident fields are sent to
+Hermes; raw logs and evidence records are excluded and treated as untrusted
 telemetry. The result is advisory only: it cannot execute tools, change the
 firewall, block an address, or isolate a system.
 

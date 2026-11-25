@@ -9,7 +9,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
-  UsersRound,
 } from '@lucide/vue'
 import ThreatActivityChart from './ThreatActivityChart.vue'
 import { generateSecurityIncidentGuidance } from '../services/api'
@@ -41,22 +40,22 @@ const statusTone = computed(() => {
 
 const cards = computed(() => [
   {
-    label: 'Insiden aktif',
-    value: props.overview?.active_incidents ?? '—',
+    label: 'Belum ditangani',
+    value: props.overview?.uncontained_incidents ?? '—',
     icon: ShieldAlert,
-    tone: Number(props.overview?.active_incidents) > 0 ? 'red' : 'brand',
+    tone: Number(props.overview?.uncontained_incidents) > 0 ? 'red' : 'brand',
+  },
+  {
+    label: 'Sudah ditangani',
+    value: props.overview?.contained_incidents ?? '—',
+    icon: ShieldCheck,
+    tone: 'brand',
   },
   {
     label: 'Ancaman kritis',
     value: props.overview?.critical_threats ?? '—',
     icon: AlertTriangle,
     tone: Number(props.overview?.critical_threats) > 0 ? 'red' : 'brand',
-  },
-  {
-    label: 'IP mencurigakan',
-    value: props.overview?.unique_suspicious_ips ?? '—',
-    icon: UsersRound,
-    tone: 'brand',
   },
   {
     label: 'Status keamanan',
@@ -69,9 +68,6 @@ const cards = computed(() => [
 
 const collectors = computed(() => props.health?.collectors || [])
 const priorityIncident = computed(() => props.overview?.priority_incident || null)
-const additionalActiveIncidents = computed(() =>
-  Math.max(0, Number(props.overview?.active_incidents || 0) - 1),
-)
 const priorityTarget = computed(() => {
   const incident = priorityIncident.value
   if (!incident) return 'VPS'
@@ -81,8 +77,27 @@ const priorityTarget = computed(() => {
   return incident.target_service || (incident.destination_port ? `Port ${incident.destination_port}` : 'VPS host')
 })
 const priorityTypeLabel = computed(() => formatIncidentType(priorityIncident.value?.incident_type))
+const priorityContainment = computed(() => props.overview?.priority_containment || {
+  status: 'uncontained',
+  method: null,
+  observed_at: null,
+  summary: 'Belum ada bukti containment otomatis.',
+})
+const incidentHandled = computed(() => priorityContainment.value.status === 'contained')
+const additionalRelatedIncidents = computed(() => Math.max(
+  0,
+  Number(
+    incidentHandled.value
+      ? props.overview?.contained_incidents
+      : props.overview?.uncontained_incidents,
+  ) - 1,
+))
+const containmentMethodLabel = computed(() => ({
+  fail2ban: 'Fail2ban',
+  firewall: 'Firewall UFW',
+}[priorityContainment.value.method] || 'Sistem keamanan'))
 const priorityIsUrgent = computed(() =>
-  ['critical', 'high'].includes(priorityIncident.value?.severity),
+  !incidentHandled.value && ['critical', 'high'].includes(priorityIncident.value?.severity),
 )
 
 const guidance = ref(null)
@@ -92,7 +107,7 @@ let guidanceRequest = 0
 
 const guidanceSignature = computed(() => {
   const incident = priorityIncident.value
-  if (!incident) return ''
+  if (!incident || incidentHandled.value) return ''
   return String(incident.id)
 })
 
@@ -178,33 +193,38 @@ function formatIncidentType(value) {
     <section
       v-if="priorityIncident"
       class="mb-4 overflow-hidden rounded-[20px] border shadow-panel"
-      :class="priorityIsUrgent
-        ? 'border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/25'
-        : 'border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/20'"
-      role="alert"
+      :class="incidentHandled
+        ? 'border-brand-200 bg-brand-50 dark:border-brand-600/30 dark:bg-brand-600/10'
+        : priorityIsUrgent
+          ? 'border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/25'
+          : 'border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/20'"
+      :role="incidentHandled ? 'status' : 'alert'"
       aria-labelledby="active-incident-title"
     >
       <div class="grid gap-4 p-4 sm:p-5 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center">
         <span
           class="flex h-11 w-11 items-center justify-center rounded-2xl"
-          :class="priorityIsUrgent
-            ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-            : 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'"
+          :class="incidentHandled
+            ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/20 dark:text-[#c1d78a]'
+            : priorityIsUrgent
+              ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+              : 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'"
           aria-hidden="true"
         >
-          <ShieldAlert :size="22" />
+          <ShieldCheck v-if="incidentHandled" :size="22" />
+          <ShieldAlert v-else :size="22" />
         </span>
 
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
             <p
               class="text-[10px] font-bold uppercase tracking-[0.16em]"
-              :class="priorityIsUrgent ? 'text-red-700 dark:text-red-300' : 'text-amber-800 dark:text-amber-300'"
+              :class="incidentHandled ? 'text-brand-700 dark:text-[#c1d78a]' : priorityIsUrgent ? 'text-red-700 dark:text-red-300' : 'text-amber-800 dark:text-amber-300'"
             >
-              Serangan aktif · {{ priorityIncident.severity }}
+              {{ incidentHandled ? `Sudah ditangani · ${containmentMethodLabel}` : `Belum ditangani · ${priorityIncident.severity}` }}
             </p>
-            <span v-if="additionalActiveIncidents" class="rounded-full bg-white/70 px-2 py-1 text-[8px] font-semibold text-muted dark:bg-black/20 dark:text-[#bac5b4]">
-              +{{ additionalActiveIncidents }} insiden aktif lain
+            <span v-if="additionalRelatedIncidents" class="rounded-full bg-white/70 px-2 py-1 text-[8px] font-semibold text-muted dark:bg-black/20 dark:text-[#bac5b4]">
+              +{{ additionalRelatedIncidents }} {{ incidentHandled ? 'sudah ditangani' : 'belum ditangani' }}
             </span>
           </div>
           <h3 id="active-incident-title" class="mt-1.5 truncate text-base font-semibold tracking-[-0.02em] sm:text-lg">
@@ -229,14 +249,26 @@ function formatIncidentType(value) {
             </div>
           </dl>
           <p class="mt-2 text-[9px] text-[#667064] dark:text-[#c3ccbd]">Terakhir terdeteksi {{ formatTime(priorityIncident.last_detected) }}</p>
-          <p class="mt-2 text-[9px] font-medium text-[#707d70] dark:text-[#b0bcaa]">
-            Monitoring hanya mendeteksi. Belum ada pemblokiran atau isolasi otomatis.
-          </p>
+          <div v-if="incidentHandled" class="mt-3 flex items-start gap-2 rounded-xl border border-brand-200 bg-white/60 p-3 text-brand-800 dark:border-brand-600/30 dark:bg-black/10 dark:text-[#d5e5b5]">
+            <ShieldCheck :size="15" class="mt-0.5 shrink-0" />
+            <div>
+              <p class="text-[10px] font-semibold">Aman — serangan sudah ditangani</p>
+              <p class="mt-1 text-[9px] leading-4 opacity-80">{{ priorityContainment.summary }}</p>
+              <p v-if="priorityContainment.observed_at" class="mt-1 text-[8px] opacity-65">Bukti tindakan {{ formatTime(priorityContainment.observed_at) }}</p>
+            </div>
+          </div>
+          <div v-else class="mt-3 flex items-start gap-2 rounded-xl border border-red-200/80 bg-white/60 p-3 text-red-800 dark:border-red-900/70 dark:bg-black/10 dark:text-red-200">
+            <ShieldAlert :size="15" class="mt-0.5 shrink-0" />
+            <div>
+              <p class="text-[10px] font-semibold">Belum ada bukti serangan telah ditangani</p>
+              <p class="mt-1 text-[9px] leading-4 opacity-80">{{ priorityContainment.summary }} Hermes menyiapkan rekomendasi di bawah.</p>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section v-if="priorityIncident" class="dashboard-card mb-4 overflow-hidden" aria-labelledby="hermes-guidance-title">
+    <section v-if="priorityIncident && !incidentHandled" class="dashboard-card mb-4 overflow-hidden" aria-labelledby="hermes-guidance-title">
       <header class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 dark:border-[#356845] sm:px-5">
         <div class="flex items-center gap-3">
           <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]">

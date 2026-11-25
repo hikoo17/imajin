@@ -257,6 +257,76 @@ def _guidance_http_error(exc: Exception) -> HTTPException:
     )
 
 
+CONTAINMENT_EVENT_TYPES = ("fail2ban_ban", "firewall_block")
+PORT_SCAN_INCIDENT_TYPES = {"port_scan", "suspicious_port_scan"}
+
+
+def _containment_evidence_map(
+    db: Session,
+    incidents: list[SecurityIncident],
+) -> dict[tuple[str, str], SecurityEvent]:
+    source_ips = {incident.source_ip for incident in incidents if incident.source_ip}
+    if not source_ips:
+        return {}
+    earliest = min(incident.first_detected for incident in incidents)
+    events = db.scalars(
+        select(SecurityEvent)
+        .where(
+            SecurityEvent.source_ip.in_(source_ips),
+            SecurityEvent.event_type.in_(CONTAINMENT_EVENT_TYPES),
+            SecurityEvent.observed_at >= earliest,
+        )
+        .order_by(SecurityEvent.observed_at.desc(), SecurityEvent.id.desc())
+    ).all()
+    evidence: dict[tuple[str, str], SecurityEvent] = {}
+    for event in events:
+        if event.source_ip:
+            evidence.setdefault((event.source_ip, event.event_type), event)
+    return evidence
+
+
+def _incident_containment(
+    incident: SecurityIncident,
+    evidence: dict[tuple[str, str], SecurityEvent],
+) -> dict:
+    if not incident.source_ip:
+        return {
+            "status": "uncontained",
+            "method": None,
+            "observed_at": None,
+            "summary": "Insiden belum memiliki bukti containment otomatis.",
+        }
+
+    fail2ban = evidence.get((incident.source_ip, "fail2ban_ban"))
+    if fail2ban is not None and fail2ban.observed_at >= incident.last_detected:
+        return {
+            "status": "contained",
+            "method": "fail2ban",
+            "observed_at": fail2ban.observed_at,
+            "summary": "IP sumber telah diblokir Fail2ban setelah deteksi terakhir.",
+        }
+
+    firewall = evidence.get((incident.source_ip, "firewall_block"))
+    if (
+        incident.incident_type in PORT_SCAN_INCIDENT_TYPES
+        and firewall is not None
+        and firewall.observed_at >= incident.last_detected
+    ):
+        return {
+            "status": "contained",
+            "method": "firewall",
+            "observed_at": firewall.observed_at,
+            "summary": "Percobaan terakhir telah ditolak oleh firewall UFW.",
+        }
+
+    return {
+        "status": "uncontained",
+        "method": None,
+        "observed_at": None,
+        "summary": "Belum ada bukti blokir setelah deteksi terakhir.",
+    }
+
+
 @router.get("/overview", response_model=SecurityOverviewResponse)
 def security_overview(
     request: Request,
@@ -270,15 +340,6 @@ def security_overview(
         db.scalar(
             select(func.count(SecurityIncident.id)).where(
                 SecurityIncident.first_detected >= today
-            )
-        )
-        or 0
-    )
-    critical = int(
-        db.scalar(
-            select(func.count(SecurityIncident.id)).where(
-                SecurityIncident.severity == "critical",
-                SecurityIncident.status.in_(open_statuses),
             )
         )
         or 0
@@ -312,32 +373,6 @@ def security_overview(
         )
         or 0
     )
-    high_open = int(
-        db.scalar(
-            select(func.count(SecurityIncident.id)).where(
-                SecurityIncident.severity == "high",
-                SecurityIncident.status.in_(open_statuses),
-            )
-        )
-        or 0
-    )
-    other_open = int(
-        db.scalar(
-            select(func.count(SecurityIncident.id)).where(
-                SecurityIncident.status.in_(open_statuses)
-            )
-        )
-        or 0
-    )
-    active_incidents = int(
-        db.scalar(
-            select(func.count(SecurityIncident.id)).where(
-                SecurityIncident.status.in_(open_statuses),
-                SecurityIncident.detection_state == "active",
-            )
-        )
-        or 0
-    )
     severity_priority = case(
         (SecurityIncident.severity == "critical", 5),
         (SecurityIncident.severity == "high", 4),
@@ -345,18 +380,38 @@ def security_overview(
         (SecurityIncident.severity == "low", 2),
         else_=1,
     )
-    priority_incident = db.scalar(
-        select(SecurityIncident)
-        .where(
-            SecurityIncident.status.in_(open_statuses),
-            SecurityIncident.detection_state == "active",
-        )
-        .order_by(
-            severity_priority.desc(),
-            SecurityIncident.last_detected.desc(),
-            SecurityIncident.id.desc(),
-        )
-        .limit(1)
+    active_rows = list(
+        db.scalars(
+            select(SecurityIncident)
+            .where(
+                SecurityIncident.status.in_(open_statuses),
+                SecurityIncident.detection_state == "active",
+            )
+            .order_by(
+                severity_priority.desc(),
+                SecurityIncident.last_detected.desc(),
+                SecurityIncident.id.desc(),
+            )
+        ).all()
+    )
+    containment_evidence = _containment_evidence_map(db, active_rows)
+    containment_by_id = {
+        incident.id: _incident_containment(incident, containment_evidence)
+        for incident in active_rows
+    }
+    uncontained_rows = [
+        incident
+        for incident in active_rows
+        if containment_by_id[incident.id]["status"] == "uncontained"
+    ]
+    contained_incidents = len(active_rows) - len(uncontained_rows)
+    uncontained_incidents = len(uncontained_rows)
+    active_incidents = len(active_rows)
+    critical = sum(incident.severity == "critical" for incident in uncontained_rows)
+    high_open = sum(incident.severity == "high" for incident in uncontained_rows)
+    priority_incident = (uncontained_rows or active_rows or [None])[0]
+    priority_containment = (
+        containment_by_id[priority_incident.id] if priority_incident is not None else None
     )
     if online_collectors == 0:
         security_status = "offline"
@@ -364,7 +419,7 @@ def security_overview(
         security_status = "critical"
     elif high_open:
         security_status = "elevated"
-    elif other_open:
+    elif uncontained_incidents:
         security_status = "monitoring"
     else:
         security_status = "healthy"
@@ -397,6 +452,8 @@ def security_overview(
         "generated_at": now,
         "total_incidents_today": total_today,
         "active_incidents": active_incidents,
+        "contained_incidents": contained_incidents,
+        "uncontained_incidents": uncontained_incidents,
         "critical_threats": critical,
         "failed_ssh_attempts": failed_ssh,
         "unique_suspicious_ips": suspicious_ips,
@@ -410,6 +467,7 @@ def security_overview(
             if priority_incident is not None
             else None
         ),
+        "priority_containment": priority_containment,
     }
 
 
@@ -628,6 +686,15 @@ async def generate_incident_guidance(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     incident = _incident_or_404(db, incident_id)
+    containment = _incident_containment(
+        incident,
+        _containment_evidence_map(db, [incident]),
+    )
+    if containment["status"] == "contained":
+        raise HTTPException(
+            status_code=409,
+            detail="Insiden sudah ditangani; panduan Hermes tidak diperlukan.",
+        )
     try:
         catalog = await request.app.state.hermes.get_model_catalog(force_refresh=True)
         messages = _incident_guidance_messages(incident)
