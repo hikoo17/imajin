@@ -412,9 +412,11 @@ Admin pages:
 - `#/security-threats`
 - `#/security-logs`
 
-Incident search, filters, evidence, recommendations, status updates, and audit
-history are integrated directly into **Security Overview**. The former
-`#/security-incidents` URL remains a compatibility alias for Overview.
+**Security Overview** is intentionally concise: current posture, the
+highest-priority active incident, the 24-hour trend, collector health, and a
+Hermes-generated response advisory. Detailed normalized events remain under
+**Security Logs**. The former `#/security-incidents` URL remains a compatibility
+alias for Overview.
 
 See [`vps-monitor/README.md`](vps-monitor/README.md) for exact Ubuntu packages,
 least-privilege log access, optional narrowly scoped UFW read ACLs, upgrade
@@ -635,11 +637,13 @@ returned to the login page without requiring a full page reload.
 
 ### Security API (admin only)
 
-- `GET /api/security/overview` — today metrics, active-incident count,
-  highest-priority active incident, 24-hour trend, and recent feed.
+- `GET /api/security/overview` — posture metrics, active-incident count,
+  highest-priority active incident, and 24-hour trend.
 - `GET /api/security/events` — paginated normalized live-feed events.
 - `GET /api/security/incidents` — filtered, searchable incidents.
 - `GET /api/security/incidents/{id}` — evidence and audit history.
+- `POST /api/security/incidents/{id}/guidance` — generate a bounded defensive
+  response advisory through the configured Hermes service.
 - `PATCH /api/security/incidents/{id}` — change status to `new`,
   `investigating`, `resolved`, or `false_positive`.
 - `GET /api/security/rules` and `PATCH /api/security/rules/{id}` — inspect and
@@ -651,13 +655,12 @@ returned to the login page without requiring a full page reload.
   updates. The browser reconnects with exponential backoff and uses periodic
   REST refresh while disconnected.
 
-All list query values are validated and bounded. Session cookies are required,
-employees receive `403`, and raw excerpts never appear in the overview feed.
-Security Overview highlights the highest-severity active incident and opens a
-guided response drawer with evidence, a rule-specific manual playbook, workflow
-actions, and an audit timeline. An incident cannot be marked resolved while the
-collector still reports its detection state as active; false positives can still
-be closed explicitly. The interface does not claim to block or isolate systems.
+All list query values are validated and bounded. Session cookies are required
+and employees receive `403`. Security Overview automatically requests guidance
+for the highest-severity active incident. Only bounded incident fields are sent
+to Hermes; raw logs and evidence records are excluded and treated as untrusted
+telemetry. The result is advisory only: it cannot execute tools, change the
+firewall, block an address, or isolate a system.
 
 ### VPS monitoring API (authenticated)
 

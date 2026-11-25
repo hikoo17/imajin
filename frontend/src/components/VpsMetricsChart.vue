@@ -252,7 +252,7 @@ const timeLabels = computed(() => {
 </script>
 
 <template>
-  <div class="rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#356845] dark:bg-[#1d4436] sm:p-5">
+  <div class="dashboard-card p-4 sm:p-5">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h3 class="text-sm font-semibold">Riwayat {{ periodLabel }}</h3>

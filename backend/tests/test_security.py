@@ -29,8 +29,26 @@ class StubIotRules:
         self.payload = payload
 
 
+class StubHermesGuidance:
+    def __init__(self) -> None:
+        self.messages: list[dict[str, str]] = []
+
+    async def create_chat_completion(self, messages, **_kwargs) -> str:
+        self.messages = messages
+        return """{
+          "summary": "Percobaan SSH berulang terdeteksi dari satu sumber.",
+          "actions": [
+            "Simpan log autentikasi dan verifikasi apakah sumber dikenal.",
+            "Tinjau login berhasil setelah rangkaian kegagalan.",
+            "Jika tidak sah, lakukan pembatasan sementara dengan persetujuan admin."
+          ],
+          "verification": ["Pastikan percobaan berhenti dan akses admin tetap tersedia."],
+          "cautions": ["Jangan menghapus bukti atau memblokir tanpa jalur rollback."]
+        }"""
+
+
 @asynccontextmanager
-async def security_client(*, role: str = "admin"):
+async def security_client(*, role: str = "admin", hermes=None):
     async with app.router.lifespan_context(app):
         with SessionLocal() as db:
             db.execute(delete(IncidentAuditHistory))
@@ -39,8 +57,11 @@ async def security_client(*, role: str = "admin"):
             db.execute(delete(SecurityCollectorState))
             db.commit()
         original_iot = app.state.iot
+        original_hermes = app.state.hermes
         stub_iot = StubIotRules()
         app.state.iot = stub_iot
+        if hermes is not None:
+            app.state.hermes = hermes
         transport = httpx.ASGITransport(app=app)
         try:
             async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
@@ -55,6 +76,7 @@ async def security_client(*, role: str = "admin"):
                 yield client, stub_iot
         finally:
             app.state.iot = original_iot
+            app.state.hermes = original_hermes
 
 
 def event_payload() -> dict:
@@ -201,13 +223,30 @@ class SecurityApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(health.json()["collectors"][0]["online"])
         self.assertEqual(overview.status_code, 200)
         self.assertGreaterEqual(overview.json()["failed_ssh_attempts"], 1)
-        self.assertTrue(overview.json()["recent_events"])
+        self.assertNotIn("recent_events", overview.json())
         self.assertEqual(overview.json()["active_incidents"], 2)
         self.assertEqual(overview.json()["critical_threats"], 1)
         self.assertEqual(
             overview.json()["priority_incident"]["incident_uid"],
             "incident-security-test-critical",
         )
+
+    async def test_active_incident_guidance_is_generated_by_hermes(self) -> None:
+        hermes = StubHermesGuidance()
+        async with security_client(hermes=hermes) as (client, _):
+            app.state.security_ingestion.ingest(incident_payload())
+            incidents = await client.get("/api/security/incidents")
+            incident_id = incidents.json()["items"][0]["id"]
+            response = await client.post(
+                f"/api/security/incidents/{incident_id}/guidance"
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["generated_by"], "hermes")
+        self.assertEqual(len(response.json()["actions"]), 3)
+        self.assertIn("untrusted telemetry", hermes.messages[0]["content"])
+        self.assertIn("INCIDENT_DATA", hermes.messages[1]["content"])
+        self.assertNotIn('"evidence":', hermes.messages[1]["content"])
 
     async def test_rule_update_publishes_only_fixed_schema_snapshot(self) -> None:
         async with security_client() as (client, iot):
@@ -228,10 +267,12 @@ class SecurityApiTests(unittest.IsolatedAsyncioTestCase):
             overview = await client.get("/api/security/overview")
             rules = await client.get("/api/security/rules")
             incidents = await client.get("/api/security/incidents")
+            guidance = await client.post("/api/security/incidents/1/guidance")
 
         self.assertEqual(overview.status_code, 403)
         self.assertEqual(rules.status_code, 403)
         self.assertEqual(incidents.status_code, 403)
+        self.assertEqual(guidance.status_code, 403)
 
 
 if __name__ == "__main__":

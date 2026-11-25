@@ -88,7 +88,7 @@ onMounted(load)
 
 <template>
   <div>
-    <form class="grid gap-2 rounded-[18px] border border-line bg-white p-3 shadow-panel dark:border-[#356845] dark:bg-[#1d4436] sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="applyFilters">
+    <form class="dashboard-card grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="applyFilters">
       <label class="relative lg:col-span-2"><span class="sr-only">Search logs</span><Search :size="14" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" /><input v-model="search" type="search" maxlength="120" placeholder="Search logs" class="h-9 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-[10px] outline-none focus:border-brand-600 dark:border-[#426f4f] dark:bg-[#214e3d]" /></label>
       <select v-model="severity" class="h-9 rounded-lg border border-line bg-white px-3 text-[10px] outline-none focus:border-brand-600 dark:border-[#426f4f] dark:bg-[#214e3d]"><option value="">All severities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="info">Info</option></select>
       <input v-model="source" maxlength="64" placeholder="Source (e.g. ssh-journal)" class="h-9 rounded-lg border border-line bg-white px-3 text-[10px] outline-none focus:border-brand-600 dark:border-[#426f4f] dark:bg-[#214e3d]" />
@@ -100,7 +100,7 @@ onMounted(load)
 
     <div v-if="error" class="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/25 dark:text-red-300" role="alert"><AlertCircle :size="15" class="mt-0.5 shrink-0" />{{ error }}</div>
 
-    <section class="mt-4 overflow-hidden rounded-[18px] border border-line bg-white shadow-panel dark:border-[#356845] dark:bg-[#1d4436]" aria-label="Collected security logs">
+    <section class="dashboard-card mt-4 overflow-hidden" aria-label="Collected security logs">
       <div v-if="loading" class="flex min-h-48 items-center justify-center"><LoaderCircle :size="20" class="animate-spin text-brand-600" /></div>
       <template v-else>
         <div class="divide-y divide-line dark:divide-[#356845]">

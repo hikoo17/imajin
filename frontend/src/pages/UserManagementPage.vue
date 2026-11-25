@@ -504,13 +504,13 @@ onBeforeUnmount(() => window.clearInterval(sessionRefreshTimer))
         </div>
 
         <div class="mt-5 lg:overflow-hidden lg:rounded-[18px] lg:border lg:border-line lg:bg-white lg:shadow-panel dark:lg:border-[#356845] dark:lg:bg-[#1d4436]">
-          <div v-if="loading" class="flex min-h-40 items-center justify-center rounded-[18px] border border-line bg-white shadow-panel dark:border-[#356845] dark:bg-[#1d4436] lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none dark:lg:bg-transparent">
+          <div v-if="loading" class="dashboard-card flex min-h-40 items-center justify-center lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none dark:lg:bg-transparent">
             <LoaderCircle :size="20" class="animate-spin text-brand-600" />
           </div>
 
           <template v-else>
             <div v-if="users.length" class="grid gap-3 sm:grid-cols-2 lg:hidden">
-              <article v-for="user in users" :key="user.id" class="overflow-hidden rounded-[18px] border border-line bg-white shadow-panel dark:border-[#356845] dark:bg-[#1d4436]">
+              <article v-for="user in users" :key="user.id" class="dashboard-card overflow-hidden">
                 <div class="p-4">
                   <div class="flex items-start gap-3">
                     <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-xs font-semibold uppercase text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]">
@@ -548,7 +548,7 @@ onBeforeUnmount(() => window.clearInterval(sessionRefreshTimer))
               </article>
             </div>
 
-            <div v-else class="rounded-[18px] border border-line bg-white px-4 py-10 text-center text-xs text-muted shadow-panel dark:border-[#356845] dark:bg-[#1d4436] dark:text-[#acb9a4] lg:hidden">
+            <div v-else class="dashboard-card px-4 py-10 text-center text-xs text-muted dark:text-[#acb9a4] lg:hidden">
               No users found.
             </div>
 
@@ -631,18 +631,18 @@ onBeforeUnmount(() => window.clearInterval(sessionRefreshTimer))
           {{ sessionError }}
         </div>
 
-        <div v-if="sessionsLoading" class="mt-4 flex min-h-32 items-center justify-center rounded-[18px] border border-line bg-white shadow-panel dark:border-[#356845] dark:bg-[#1d4436]">
+        <div v-if="sessionsLoading" class="dashboard-card mt-4 flex min-h-32 items-center justify-center">
           <LoaderCircle :size="20" class="animate-spin text-brand-600" />
         </div>
 
-        <div v-else-if="!sessionGroups.length" class="mt-4 rounded-[18px] border border-line bg-white px-4 py-10 text-center shadow-panel dark:border-[#356845] dark:bg-[#1d4436]">
+        <div v-else-if="!sessionGroups.length" class="dashboard-card mt-4 px-4 py-10 text-center">
           <ShieldCheck :size="22" class="mx-auto text-brand-600" />
           <p class="mt-2 text-xs font-semibold">Tidak ada sesi aktif</p>
           <p class="mt-1 text-[10px] text-muted dark:text-[#acb9a4]">Sesi login baru akan muncul di sini.</p>
         </div>
 
         <div v-else class="mt-4 space-y-3">
-          <article v-for="group in sessionGroups" :key="group.userId" class="overflow-hidden rounded-[18px] border border-line bg-white shadow-panel dark:border-[#356845] dark:bg-[#1d4436]">
+          <article v-for="group in sessionGroups" :key="group.userId" class="dashboard-card overflow-hidden">
             <header class="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas/70 px-4 py-3 dark:border-[#356845] dark:bg-[#214e3d] sm:px-5">
               <div class="flex min-w-0 items-center gap-3">
                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-[11px] font-semibold uppercase text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]">

@@ -454,6 +454,19 @@ export async function getSecurityIncident(incidentId) {
   }
 }
 
+export async function generateSecurityIncidentGuidance(incidentId) {
+  try {
+    const { data } = await api.post(
+      `/security/incidents/${incidentId}/guidance`,
+      null,
+      { timeout: 190_000 },
+    )
+    return data
+  } catch (error) {
+    throw securityRequestError(error)
+  }
+}
+
 export async function updateSecurityIncident(incidentId, payload) {
   try {
     const { data } = await api.patch(`/security/incidents/${incidentId}`, payload)

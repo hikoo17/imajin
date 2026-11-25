@@ -132,7 +132,7 @@ const intervalLabel = computed(() => {
 </script>
 
 <template>
-  <div class="rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#356845] dark:bg-[#1d4436] sm:p-5">
+  <div class="dashboard-card p-4 sm:p-5">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div><h3 class="text-sm font-semibold">Riwayat {{ periodLabel }}</h3><p class="mt-1 text-xs text-muted dark:text-[#acb9a4]">{{ cleanSamples.length }} titik · bucket {{ intervalLabel }}</p></div>
       <div class="flex flex-wrap gap-1 rounded-xl bg-canvas p-1 dark:bg-[#265b47]" role="tablist" aria-label="Pilih metrik MikroTik">

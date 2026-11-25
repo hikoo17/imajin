@@ -40,7 +40,7 @@ function hourLabel(value) {
 </script>
 
 <template>
-  <section class="rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#356845] dark:bg-[#1d4436]" aria-labelledby="threat-chart-title">
+  <section class="dashboard-card p-4" aria-labelledby="threat-chart-title">
     <div class="flex items-center justify-between gap-3">
       <div>
         <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#b3cb76]">Activity</p>

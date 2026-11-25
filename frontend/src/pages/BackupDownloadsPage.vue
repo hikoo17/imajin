@@ -205,19 +205,19 @@ onMounted(loadBackups)
         </section>
 
         <div class="mt-5 grid gap-3 sm:grid-cols-3">
-          <article class="rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#356845] dark:bg-[#1d4436]">
+          <article class="dashboard-card p-4">
             <div class="flex items-center gap-3">
               <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]"><Archive :size="17" /></span>
               <div><p class="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">Total tersedia</p><p class="mt-0.5 text-lg font-semibold">{{ loading ? '—' : backups.length }}</p></div>
             </div>
           </article>
-          <article class="rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#356845] dark:bg-[#1d4436]">
+          <article class="dashboard-card p-4">
             <div class="flex items-center gap-3">
               <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-300"><HardDriveDownload :size="17" /></span>
               <div><p class="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">Terjadwal / darurat</p><p class="mt-0.5 text-lg font-semibold">{{ loading ? '—' : `${routineCount} / ${emergencyCount}` }}</p></div>
             </div>
           </article>
-          <article class="rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#356845] dark:bg-[#1d4436]">
+          <article class="dashboard-card p-4">
             <div class="flex items-center gap-3">
               <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-300"><ShieldCheck :size="17" /></span>
               <div class="min-w-0"><p class="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted">Backup terbaru</p><p class="mt-1 truncate text-[10px] font-semibold">{{ latestBackup ? formatDateTime(latestBackup.last_modified) : 'Tidak tersedia' }} WIB</p></div>
@@ -231,7 +231,7 @@ onMounted(loadBackups)
           <button type="button" class="font-semibold underline" @click="loadBackups">Coba lagi</button>
         </div>
 
-        <div class="mt-5 overflow-hidden rounded-[18px] border border-line bg-white shadow-panel dark:border-[#356845] dark:bg-[#1d4436]">
+        <div class="dashboard-card mt-5 overflow-hidden">
           <div v-if="loading" class="flex min-h-48 items-center justify-center">
             <LoaderCircle :size="21" class="animate-spin text-brand-600" aria-label="Memuat backup" />
           </div>

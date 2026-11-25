@@ -301,7 +301,7 @@ defineExpose({ openIncident: openDetail })
 
 <template>
   <div>
-    <form class="grid gap-2 rounded-[18px] border border-line bg-white p-3 shadow-panel dark:border-[#356845] dark:bg-[#1d4436] sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="applyFilters">
+    <form class="dashboard-card grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-4" @submit.prevent="applyFilters">
       <label class="relative lg:col-span-2">
         <span class="sr-only">Cari insiden</span>
         <Search :size="14" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -321,7 +321,7 @@ defineExpose({ openIncident: openDetail })
 
     <div v-if="error" class="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/25 dark:text-red-300" role="alert"><AlertCircle :size="15" class="mt-0.5 shrink-0" />{{ error }}</div>
 
-    <div class="mt-4 overflow-hidden rounded-[18px] border border-line bg-white shadow-panel dark:border-[#356845] dark:bg-[#1d4436]">
+    <div class="dashboard-card mt-4 overflow-hidden">
       <div v-if="loading" class="flex min-h-48 items-center justify-center"><LoaderCircle :size="20" class="animate-spin text-brand-600" /></div>
       <template v-else>
         <div class="grid gap-3 p-3 lg:hidden">

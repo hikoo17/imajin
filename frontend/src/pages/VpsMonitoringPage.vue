@@ -309,7 +309,7 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
         </div>
 
         <section class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <article class="rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#356845] dark:bg-[#1d4436] sm:p-5">
+          <article class="dashboard-card p-4 sm:p-5">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted dark:text-[#acb9a4]">Host profile</p>
@@ -350,7 +350,7 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
         </section>
 
         <section class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label="Metrik VPS terbaru">
-          <article v-for="metric in metricCards" :key="metric.key" class="min-w-0 rounded-2xl border border-line bg-white p-3.5 shadow-panel dark:border-[#356845] dark:bg-[#1d4436]">
+          <article v-for="metric in metricCards" :key="metric.key" class="dashboard-card p-3.5">
             <div class="flex items-center justify-between gap-2">
               <span class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted dark:text-[#acb9a4]">{{ metric.label }}</span>
               <component :is="metric.icon" :size="15" class="text-brand-600 dark:text-[#c1d78a]" />
@@ -382,7 +382,7 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
           />
         </section>
 
-        <section v-if="latest?.cpu_per_core_percent?.length" class="mt-4 rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#356845] dark:bg-[#1d4436] sm:p-5">
+        <section v-if="latest?.cpu_per_core_percent?.length" class="dashboard-card mt-4 p-4 sm:p-5">
           <div class="flex items-center gap-2"><Cpu :size="16" class="text-brand-600" /><h3 class="text-sm font-semibold">Utilisasi per core</h3></div>
           <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div v-for="(value, index) in latest.cpu_per_core_percent" :key="index" class="rounded-xl border border-line p-3 dark:border-[#396a4a]">
@@ -393,7 +393,7 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
         </section>
 
         <section class="mt-4 grid gap-4 xl:grid-cols-2">
-          <article class="min-w-0 rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#356845] dark:bg-[#1d4436] sm:p-5">
+          <article class="dashboard-card p-4 sm:p-5">
             <div class="flex items-center gap-2"><HardDrive :size="16" class="text-brand-600" /><h3 class="text-sm font-semibold">Filesystems</h3></div>
             <div v-if="overview?.filesystems?.length" class="mt-4 overflow-x-auto">
               <table class="w-full min-w-[520px] text-left text-xs">
@@ -404,7 +404,7 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
             <p v-else class="mt-4 rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted dark:border-[#426f4f] dark:text-[#acb9a4]">Detail filesystem belum dikirim collector.</p>
           </article>
 
-          <article class="min-w-0 rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#356845] dark:bg-[#1d4436] sm:p-5">
+          <article class="dashboard-card p-4 sm:p-5">
             <div class="flex items-center gap-2"><Activity :size="16" class="text-brand-600" /><h3 class="text-sm font-semibold">Network interfaces</h3></div>
             <div v-if="overview?.network_interfaces?.length" class="mt-4 space-y-2">
               <div v-for="networkInterface in overview.network_interfaces" :key="networkInterface.name" class="flex items-center gap-3 rounded-xl border border-line p-3 dark:border-[#396a4a]">

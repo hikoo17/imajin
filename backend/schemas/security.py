@@ -145,8 +145,18 @@ class SecurityOverviewResponse(BaseModel):
     unique_suspicious_ips: int
     security_status: Literal["healthy", "monitoring", "elevated", "critical", "offline"]
     trend: list[ThreatTrendPoint]
-    recent_events: list[SecurityEventResponse]
     priority_incident: SecurityIncidentResponse | None = None
+
+
+class IncidentGuidanceResponse(BaseModel):
+    incident_id: int
+    incident_uid: str
+    generated_at: datetime
+    generated_by: Literal["hermes"]
+    summary: str
+    actions: list[str] = Field(min_length=1, max_length=5)
+    verification: list[str] = Field(default_factory=list, max_length=4)
+    cautions: list[str] = Field(default_factory=list, max_length=3)
 
 
 class CollectorHealthResponse(BaseModel):

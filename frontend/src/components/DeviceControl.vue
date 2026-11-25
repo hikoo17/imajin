@@ -22,7 +22,7 @@ function toggle() {
 </script>
 
 <template>
-  <article class="rounded-[18px] border border-line bg-white p-5 shadow-panel dark:border-[#356845] dark:bg-[#1d4436] sm:p-6">
+  <article class="dashboard-card p-5 sm:p-6">
     <div class="flex items-start justify-between gap-5">
       <div class="flex min-w-0 items-start gap-3.5">
         <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]">

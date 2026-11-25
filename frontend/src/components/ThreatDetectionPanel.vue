@@ -59,7 +59,7 @@ function saveRule(rule) {
 <template>
   <div>
     <div v-if="rules.length" class="grid gap-4 xl:grid-cols-2">
-      <article v-for="rule in rules" :key="rule.id" class="overflow-hidden rounded-[18px] border border-line bg-white shadow-panel dark:border-[#356845] dark:bg-[#1d4436]">
+      <article v-for="rule in rules" :key="rule.id" class="dashboard-card overflow-hidden">
         <header class="flex items-start justify-between gap-4 border-b border-line px-4 py-3.5 dark:border-[#356845]">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
@@ -134,7 +134,7 @@ function saveRule(rule) {
         </div>
       </article>
     </div>
-    <div v-else class="flex min-h-48 items-center justify-center rounded-[18px] border border-line bg-white px-5 text-center text-xs text-muted shadow-panel dark:border-[#356845] dark:bg-[#1d4436] dark:text-[#acb9a4]">
+    <div v-else class="dashboard-card flex min-h-48 items-center justify-center px-5 text-center text-xs text-muted dark:text-[#acb9a4]">
       No detection rules are available.
     </div>
   </div>

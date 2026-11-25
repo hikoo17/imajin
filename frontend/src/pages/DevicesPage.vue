@@ -233,7 +233,7 @@ const outputs = computed(() => [
 
         <div class="mt-4">
           <section
-            class="min-w-0 rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#356845] dark:bg-[#1d4436]"
+            class="dashboard-card p-4"
             aria-labelledby="iot-security-heading"
           >
             <div class="flex items-center justify-between gap-3">

@@ -1,9 +1,8 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed } from 'vue'
 import { AlertCircle, BookOpen, Moon, Radar, RefreshCw, ShieldCheck, Sun } from '@lucide/vue'
 import AccountMenu from '../components/AccountMenu.vue'
 import ChatSidebar from '../components/ChatSidebar.vue'
-import IncidentManagementPanel from '../components/IncidentManagementPanel.vue'
 import MobileBrandMark from '../components/MobileBrandMark.vue'
 import SecurityLogsPanel from '../components/SecurityLogsPanel.vue'
 import SecurityOverviewPanel from '../components/SecurityOverviewPanel.vue'
@@ -39,9 +38,6 @@ const emit = defineEmits([
   'logout',
 ])
 
-const incidentPanel = ref(null)
-const incidentSection = ref(null)
-
 const {
   overview,
   rules,
@@ -67,7 +63,7 @@ const effectiveSection = computed(() =>
 )
 const title = computed(() => tabs.find((tab) => tab.id === effectiveSection.value)?.label || 'Security')
 const description = computed(() => ({
-  'security-overview': 'Current VPS threat posture and live activity',
+  'security-overview': 'Ringkasan ancaman aktif dan panduan penanganan dari Hermes',
   'security-threats': 'Deterministic rules and collector synchronization',
   'security-logs': 'Normalized, redacted events from the Ubuntu collector',
 }[effectiveSection.value] || 'VPS security monitoring'))
@@ -80,15 +76,6 @@ async function handleRuleSave({ ruleId, payload }) {
   }
 }
 
-async function handlePriorityIncident(incidentId) {
-  await nextTick()
-  incidentSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  incidentPanel.value?.openIncident(incidentId)
-}
-
-function handleIncidentUpdated() {
-  refresh({ quiet: true }).catch(() => {})
-}
 </script>
 
 <template>
@@ -158,20 +145,7 @@ function handleIncidentUpdated() {
               :health="health"
               :loading="loading"
               :socket-state="socketState"
-              @handle-incident="handlePriorityIncident"
             />
-            <section ref="incidentSection" class="mt-7 scroll-mt-24" aria-labelledby="overview-incidents-title">
-              <div class="mb-3">
-                <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-700 dark:text-[#b3cb76]">Investigation</p>
-                <h3 id="overview-incidents-title" class="mt-1 text-lg font-semibold tracking-[-0.02em]">Security incidents</h3>
-                <p class="mt-1 text-[10px] text-muted dark:text-[#acb9a4]">Search, investigate, and update every detected incident without leaving Overview.</p>
-              </div>
-              <IncidentManagementPanel
-                ref="incidentPanel"
-                :refresh-key="revision"
-                @incident-updated="handleIncidentUpdated"
-              />
-            </section>
           </template>
           <ThreatDetectionPanel v-else-if="effectiveSection === 'security-threats'" :rules="rules" :saving-rule-id="savingRuleId" @save="handleRuleSave" />
           <SecurityLogsPanel v-else :refresh-key="revision" />

@@ -131,10 +131,6 @@ export function useSecurity() {
     connection.onmessage = (messageEvent) => {
       try {
         const message = JSON.parse(messageEvent.data)
-        if (message.type === 'security_event' && overview.value) {
-          const existing = overview.value.recent_events || []
-          overview.value.recent_events = [message.data, ...existing.filter((item) => item.event_uid !== message.data.event_uid)].slice(0, 20)
-        }
         if (message.type === 'collector_health') loadHealth({ quiet: true }).catch(() => {})
         if (message.type === 'rule_sync') loadRules({ quiet: true }).catch(() => {})
         if (['security_event', 'security_incident'].includes(message.type)) scheduleDataRefresh()

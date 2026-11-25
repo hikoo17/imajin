@@ -1,18 +1,18 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
-  ArrowRight,
   AlertTriangle,
-  Ban,
   CircleDot,
-  Crosshair,
   LoaderCircle,
   Radio,
-  ShieldCheck,
+  RefreshCw,
   ShieldAlert,
+  ShieldCheck,
+  Sparkles,
   UsersRound,
 } from '@lucide/vue'
 import ThreatActivityChart from './ThreatActivityChart.vue'
+import { generateSecurityIncidentGuidance } from '../services/api'
 
 const props = defineProps({
   overview: { type: Object, default: null },
@@ -21,7 +21,23 @@ const props = defineProps({
   socketState: { type: String, default: 'disconnected' },
 })
 
-const emit = defineEmits(['handle-incident'])
+const statusLabel = computed(() => {
+  const labels = {
+    healthy: 'Sehat',
+    monitoring: 'Monitoring',
+    elevated: 'Waspada',
+    critical: 'Kritis',
+    offline: 'Offline',
+  }
+  return labels[props.overview?.security_status] || 'Tidak diketahui'
+})
+
+const statusTone = computed(() => {
+  if (props.overview?.security_status === 'critical') return 'red'
+  if (props.overview?.security_status === 'elevated') return 'amber'
+  if (props.overview?.security_status === 'offline') return 'zinc'
+  return 'brand'
+})
 
 const cards = computed(() => [
   {
@@ -37,21 +53,9 @@ const cards = computed(() => [
     tone: Number(props.overview?.critical_threats) > 0 ? 'red' : 'brand',
   },
   {
-    label: 'SSH gagal',
-    value: props.overview?.failed_ssh_attempts ?? '—',
-    icon: Ban,
-    tone: Number(props.overview?.failed_ssh_attempts) > 0 ? 'amber' : 'brand',
-  },
-  {
     label: 'IP mencurigakan',
     value: props.overview?.unique_suspicious_ips ?? '—',
     icon: UsersRound,
-    tone: 'brand',
-  },
-  {
-    label: 'Insiden hari ini',
-    value: props.overview?.total_incidents_today ?? '—',
-    icon: Crosshair,
     tone: 'brand',
   },
   {
@@ -63,24 +67,6 @@ const cards = computed(() => [
   },
 ])
 
-const statusLabel = computed(() => {
-  const labels = {
-    healthy: 'Sehat',
-    monitoring: 'Monitoring',
-    elevated: 'Waspada',
-    critical: 'Kritis',
-    offline: 'Offline',
-  }
-  return labels[props.overview?.security_status] || 'Tidak diketahui'
-})
-const statusTone = computed(() => {
-  if (props.overview?.security_status === 'critical') return 'red'
-  if (props.overview?.security_status === 'elevated') return 'amber'
-  if (props.overview?.security_status === 'offline') return 'zinc'
-  return 'brand'
-})
-
-const recentEvents = computed(() => props.overview?.recent_events || [])
 const collectors = computed(() => props.health?.collectors || [])
 const priorityIncident = computed(() => props.overview?.priority_incident || null)
 const additionalActiveIncidents = computed(() =>
@@ -96,6 +82,49 @@ const priorityTarget = computed(() => {
 })
 const priorityIsUrgent = computed(() =>
   ['critical', 'high'].includes(priorityIncident.value?.severity),
+)
+
+const guidance = ref(null)
+const guidanceLoading = ref(false)
+const guidanceError = ref('')
+let guidanceRequest = 0
+
+const guidanceSignature = computed(() => {
+  const incident = priorityIncident.value
+  if (!incident) return ''
+  return String(incident.id)
+})
+
+async function loadGuidance() {
+  const incident = priorityIncident.value
+  if (!incident || guidanceLoading.value) return
+  const requestId = ++guidanceRequest
+  guidanceLoading.value = true
+  guidanceError.value = ''
+  try {
+    const response = await generateSecurityIncidentGuidance(incident.id)
+    if (requestId === guidanceRequest && priorityIncident.value?.id === incident.id) {
+      guidance.value = response
+    }
+  } catch (error) {
+    if (requestId === guidanceRequest) {
+      guidanceError.value = error.message || 'Panduan Hermes belum tersedia.'
+    }
+  } finally {
+    if (requestId === guidanceRequest) guidanceLoading.value = false
+  }
+}
+
+watch(
+  guidanceSignature,
+  (signature) => {
+    guidanceRequest += 1
+    guidance.value = null
+    guidanceError.value = ''
+    guidanceLoading.value = false
+    if (signature) loadGuidance()
+  },
+  { immediate: true },
 )
 
 function parseDate(value) {
@@ -116,16 +145,6 @@ function formatTime(value) {
     second: '2-digit',
   }).format(date)
 }
-
-function severityClass(severity) {
-  return {
-    critical: 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300',
-    high: 'bg-orange-100 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300',
-    medium: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
-    low: 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300',
-    info: 'bg-canvas text-muted dark:bg-[#245845] dark:text-[#b0bda8]',
-  }[severity] || 'bg-canvas text-muted dark:bg-[#245845] dark:text-[#b0bda8]'
-}
 </script>
 
 <template>
@@ -139,7 +158,7 @@ function severityClass(severity) {
       role="alert"
       aria-labelledby="active-incident-title"
     >
-      <div class="grid gap-4 p-4 sm:p-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center">
+      <div class="grid gap-4 p-4 sm:p-5 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center">
         <span
           class="flex h-11 w-11 items-center justify-center rounded-2xl"
           :class="priorityIsUrgent
@@ -172,25 +191,79 @@ function severityClass(severity) {
             <span>Terakhir {{ formatTime(priorityIncident.last_detected) }}</span>
           </div>
           <p class="mt-2 text-[9px] font-medium text-[#707d70] dark:text-[#b0bcaa]">
-            Monitoring mendeteksi aktivitas ini, tetapi belum melakukan pemblokiran atau isolasi otomatis.
+            Monitoring hanya mendeteksi. Belum ada pemblokiran atau isolasi otomatis.
           </p>
         </div>
-
-        <button
-          type="button"
-          class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#991b1b] px-4 text-[10px] font-semibold text-white shadow-lift transition hover:bg-[#7f1d1d] focus:outline-none focus:ring-2 focus:ring-red-600/30"
-          @click="emit('handle-incident', priorityIncident.id)"
-        >
-          Tangani insiden <ArrowRight :size="14" />
-        </button>
       </div>
     </section>
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+    <section v-if="priorityIncident" class="dashboard-card mb-4 overflow-hidden" aria-labelledby="hermes-guidance-title">
+      <header class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 dark:border-[#356845] sm:px-5">
+        <div class="flex items-center gap-3">
+          <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]">
+            <Sparkles :size="17" />
+          </span>
+          <div>
+            <p class="text-[9px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#b3cb76]">Hermes · VPS advisory</p>
+            <h3 id="hermes-guidance-title" class="mt-0.5 text-sm font-semibold">Panduan penanganan serangan</h3>
+          </div>
+        </div>
+        <button
+          v-if="guidanceError"
+          type="button"
+          :disabled="guidanceLoading"
+          class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[9px] font-semibold text-muted transition hover:bg-brand-50 hover:text-brand-700 disabled:opacity-50 dark:border-[#426f4f] dark:text-[#b0bda8]"
+          @click="loadGuidance"
+        >
+          <RefreshCw :size="12" :class="guidanceLoading ? 'animate-spin' : ''" /> Coba lagi
+        </button>
+      </header>
+
+      <div class="p-4 sm:p-5">
+        <div v-if="guidanceLoading" class="flex min-h-28 items-center justify-center gap-2 text-xs text-muted dark:text-[#acb9a4]" aria-live="polite">
+          <LoaderCircle :size="17" class="animate-spin text-brand-600" /> Hermes sedang menyusun langkah aman...
+        </div>
+
+        <div v-else-if="guidanceError" class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-100" role="status">
+          <p class="text-[10px] font-semibold">Panduan Hermes belum tersedia</p>
+          <p class="mt-1 text-[9px] leading-4 opacity-75">{{ guidanceError }}</p>
+          <p class="mt-3 border-t border-amber-200/70 pt-3 text-[9px] leading-4 dark:border-amber-900/70">
+            Rekomendasi detector: {{ priorityIncident.recommended_action }}
+          </p>
+        </div>
+
+        <template v-else-if="guidance">
+          <p class="text-xs leading-5 text-[#526356] dark:text-[#c7d2c1]">{{ guidance.summary }}</p>
+          <ol class="mt-4 grid gap-2 sm:grid-cols-2">
+            <li v-for="(action, index) in guidance.actions" :key="`${index}-${action}`" class="flex gap-3 rounded-xl border border-line p-3 dark:border-[#426f4f]">
+              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-brand-100 text-[9px] font-bold text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]">{{ index + 1 }}</span>
+              <p class="text-[10px] leading-4">{{ action }}</p>
+            </li>
+          </ol>
+
+          <div v-if="guidance.verification.length || guidance.cautions.length" class="mt-4 grid gap-3 lg:grid-cols-2">
+            <div v-if="guidance.verification.length" class="rounded-xl bg-canvas p-3 dark:bg-[#214e3d]">
+              <p class="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted dark:text-[#acb9a4]">Verifikasi setelah tindakan</p>
+              <ul class="mt-2 space-y-1.5 text-[9px] leading-4">
+                <li v-for="item in guidance.verification" :key="item" class="flex gap-2"><ShieldCheck :size="12" class="mt-0.5 shrink-0 text-brand-600" />{{ item }}</li>
+              </ul>
+            </div>
+            <div v-if="guidance.cautions.length" class="rounded-xl bg-amber-50 p-3 text-amber-950 dark:bg-amber-950/20 dark:text-amber-100">
+              <p class="text-[9px] font-semibold uppercase tracking-[0.12em]">Perhatian</p>
+              <ul class="mt-2 space-y-1.5 text-[9px] leading-4 opacity-80"><li v-for="item in guidance.cautions" :key="item">• {{ item }}</li></ul>
+            </div>
+          </div>
+        </template>
+
+        <p class="mt-4 text-[8px] leading-4 text-muted dark:text-[#93a38f]">Saran AI bersifat advisory. Verifikasi bukti, siapkan rollback, dan minta persetujuan administrator sebelum tindakan yang mengubah layanan atau firewall.</p>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <article
         v-for="card in cards"
         :key="card.label"
-        class="min-w-0 rounded-2xl border bg-white p-3.5 shadow-panel dark:bg-[#1d4436]"
+        class="dashboard-card p-3.5"
         :class="{
           'border-red-300 dark:border-red-900': card.tone === 'red',
           'border-amber-300 dark:border-amber-900': card.tone === 'amber',
@@ -212,7 +285,7 @@ function severityClass(severity) {
     <div class="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
       <ThreatActivityChart :points="overview?.trend || []" />
 
-      <section class="rounded-[18px] border border-line bg-white p-4 shadow-panel dark:border-[#356845] dark:bg-[#1d4436]" aria-labelledby="collector-health-title">
+      <section class="dashboard-card p-4" aria-labelledby="collector-health-title">
         <div class="flex items-center justify-between gap-3">
           <div>
             <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#b3cb76]">Collector</p>
@@ -246,29 +319,5 @@ function severityClass(severity) {
         </div>
       </section>
     </div>
-
-    <section class="mt-4 overflow-hidden rounded-[18px] border border-line bg-white shadow-panel dark:border-[#356845] dark:bg-[#1d4436]" aria-labelledby="live-feed-title">
-      <header class="flex items-center justify-between border-b border-line px-4 py-3 dark:border-[#356845]">
-        <div>
-          <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#b3cb76]">Realtime</p>
-          <h3 id="live-feed-title" class="mt-0.5 text-sm font-semibold">Live threat feed</h3>
-        </div>
-        <span class="text-[9px] text-muted dark:text-[#acb9a4]">Normalized events only</span>
-      </header>
-      <div v-if="recentEvents.length" class="divide-y divide-line dark:divide-[#356845]">
-        <article v-for="event in recentEvents" :key="event.event_uid" class="grid gap-2 px-4 py-3 sm:grid-cols-[9rem_10rem_minmax(0,1fr)_auto] sm:items-center">
-          <time class="text-[9px] text-muted dark:text-[#acb9a4]" :datetime="event.observed_at">{{ formatTime(event.observed_at) }}</time>
-          <div class="min-w-0">
-            <p class="truncate text-[10px] font-semibold">{{ event.event_type.replaceAll('_', ' ') }}</p>
-            <p class="mt-0.5 truncate font-mono text-[9px] text-muted dark:text-[#acb9a4]">{{ event.source_ip || event.target_service || 'Local host' }}</p>
-          </div>
-          <p class="min-w-0 text-[10px] leading-4 text-[#566759] dark:text-[#bac5b4]">{{ event.description }}</p>
-          <span class="w-fit rounded-full px-2 py-1 text-[8px] font-bold uppercase tracking-wide" :class="severityClass(event.severity)">{{ event.severity }}</span>
-        </article>
-      </div>
-      <div v-else class="flex min-h-32 items-center justify-center px-4 text-center text-xs text-muted dark:text-[#acb9a4]">
-        No security events have been collected yet.
-      </div>
-    </section>
   </div>
 </template>
