@@ -414,6 +414,14 @@ async function handleLogin(credentials) {
 }
 
 async function handleLogout() {
+  const confirmed = await confirmAction({
+    title: 'Logout dari IMAJIN?',
+    text: 'Sesi pada perangkat ini akan diakhiri dan Anda perlu login kembali.',
+    confirmText: 'Logout',
+    danger: true,
+  })
+  if (!confirmed) return
+
   try {
     await logoutRequest()
   } catch (error) {

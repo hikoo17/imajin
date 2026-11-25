@@ -3,7 +3,10 @@ import { onMounted, ref, watch } from 'vue'
 import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, Search } from '@lucide/vue'
 import { getSecurityLogs } from '../services/api'
 
-const props = defineProps({ refreshKey: { type: Number, default: 0 } })
+const props = defineProps({
+  refreshKey: { type: Number, default: 0 },
+  preset: { type: Object, default: null },
+})
 
 const items = ref([])
 const total = ref(0)
@@ -12,10 +15,10 @@ const page = ref(1)
 const pageSize = 25
 const loading = ref(true)
 const error = ref('')
-const search = ref('')
+const search = ref(props.preset?.search || '')
 const severity = ref('')
-const source = ref('')
-const eventType = ref('')
+const source = ref(props.preset?.source || '')
+const eventType = ref(props.preset?.eventType || '')
 const startDate = ref('')
 const endDate = ref('')
 const expanded = ref(new Set())
@@ -46,6 +49,17 @@ async function load({ quiet = false } = {}) {
 }
 
 function applyFilters() {
+  page.value = 1
+  load()
+}
+
+function applyPreset(preset) {
+  search.value = preset?.search || ''
+  severity.value = ''
+  source.value = preset?.source || ''
+  eventType.value = preset?.eventType || ''
+  startDate.value = ''
+  endDate.value = ''
   page.value = 1
   load()
 }
@@ -83,6 +97,7 @@ function severityClass(value) {
 }
 
 watch(() => props.refreshKey, () => load({ quiet: true }))
+watch(() => props.preset?.key, () => applyPreset(props.preset))
 onMounted(load)
 </script>
 

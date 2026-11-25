@@ -1,20 +1,23 @@
 <script setup>
 import { computed } from 'vue'
+import { LoaderCircle } from '@lucide/vue'
 
 const props = defineProps({
   points: { type: Array, default: () => [] },
+  loading: Boolean,
 })
 
 const width = 720
-const height = 190
-const padding = { left: 34, right: 14, top: 14, bottom: 30 }
+const height = 176
+const padding = { left: 5, right: 5, top: 8, bottom: 8 }
 
 const normalized = computed(() =>
   props.points
     .map((point) => ({ ...point, value: Number(point.total) || 0 }))
     .filter((point) => point.timestamp),
 )
-const maximum = computed(() => Math.max(1, ...normalized.value.map((point) => point.value)))
+const peak = computed(() => Math.max(0, ...normalized.value.map((point) => point.value)))
+const scaleMaximum = computed(() => Math.max(1, peak.value))
 const coordinates = computed(() => {
   const count = normalized.value.length
   const usableWidth = width - padding.left - padding.right
@@ -22,52 +25,146 @@ const coordinates = computed(() => {
   return normalized.value.map((point, index) => ({
     ...point,
     x: padding.left + (count <= 1 ? usableWidth / 2 : (index * usableWidth) / (count - 1)),
-    y: padding.top + usableHeight - (point.value * usableHeight) / maximum.value,
+    y: padding.top + usableHeight - (point.value * usableHeight) / scaleMaximum.value,
   }))
 })
-const linePoints = computed(() => coordinates.value.map((point) => `${point.x},${point.y}`).join(' '))
-const areaPoints = computed(() => {
+
+const linePath = computed(() => {
+  if (!coordinates.value.length) return ''
+  if (coordinates.value.length === 1) {
+    const [point] = coordinates.value
+    return `M ${point.x} ${point.y}`
+  }
+  return coordinates.value.reduce((path, point, index, points) => {
+    if (index === 0) return `M ${point.x} ${point.y}`
+    const previous = points[index - 1]
+    const midpoint = (previous.x + point.x) / 2
+    return `${path} C ${midpoint} ${previous.y}, ${midpoint} ${point.y}, ${point.x} ${point.y}`
+  }, '')
+})
+
+const areaPath = computed(() => {
   if (!coordinates.value.length) return ''
   const baseline = height - padding.bottom
-  return `${padding.left},${baseline} ${linePoints.value} ${width - padding.right},${baseline}`
+  const first = coordinates.value[0]
+  const last = coordinates.value[coordinates.value.length - 1]
+  return `${linePath.value} L ${last.x} ${baseline} L ${first.x} ${baseline} Z`
+})
+
+const gridLines = computed(() => [1, 0.5, 0].map((level) => ({
+  level,
+  y: padding.top + (1 - level) * (height - padding.top - padding.bottom),
+  label: level === 0.5 && scaleMaximum.value < 2
+    ? ''
+    : Math.round(scaleMaximum.value * level),
+})))
+
+const xLabels = computed(() => {
+  const count = coordinates.value.length
+  if (!count) return []
+  const indexes = [0, 0.25, 0.5, 0.75, 1].map((ratio) => Math.round((count - 1) * ratio))
+  return [...new Set(indexes)].map((index) => coordinates.value[index])
 })
 
 function hourLabel(value) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  return new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' }).format(date)
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(date).map((part) => [part.type, part.value]),
+  )
+  return `${parts.hour}:${parts.minute}`
 }
 </script>
 
 <template>
-  <section class="dashboard-card p-4" aria-labelledby="threat-chart-title">
-    <div class="flex items-center justify-between gap-3">
+  <article class="min-w-0 rounded-2xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(23,54,43,0.04)] dark:border-[#356845] dark:bg-[#1d4436] sm:p-5" aria-labelledby="threat-chart-title">
+    <div class="flex items-start justify-between gap-3">
       <div>
         <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#b3cb76]">Activity</p>
-        <h3 id="threat-chart-title" class="mt-0.5 text-sm font-semibold">Incident trend · 24 hours</h3>
+        <h3 id="threat-chart-title" class="mt-1 text-sm font-semibold">Incident trend · 24 hours</h3>
+        <p class="mt-1 text-[9px] text-muted dark:text-[#acb9a4]">Insiden baru per jam dari telemetry tervalidasi.</p>
       </div>
-      <span class="text-[10px] text-muted dark:text-[#acb9a4]">Peak {{ maximum === 1 && !coordinates.some((point) => point.value) ? 0 : maximum }}</span>
+      <span class="shrink-0 rounded-full border border-line bg-canvas px-2.5 py-1.5 font-mono text-[9px] font-semibold text-muted dark:border-[#426f4f] dark:bg-[#214e3d] dark:text-[#acb9a4]">Peak: {{ peak }}</span>
     </div>
 
-    <div v-if="coordinates.length" class="mt-3 overflow-x-auto">
-      <svg :viewBox="`0 0 ${width} ${height}`" class="h-48 min-w-[620px] w-full" role="img" aria-label="Threat incidents over the last 24 hours">
-        <defs>
-          <linearGradient id="threat-area" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#ef4444" stop-opacity="0.2" />
-            <stop offset="100%" stop-color="#ef4444" stop-opacity="0" />
-          </linearGradient>
-        </defs>
-        <line v-for="step in 4" :key="step" :x1="padding.left" :x2="width - padding.right" :y1="padding.top + ((height - padding.top - padding.bottom) * step) / 4" :y2="padding.top + ((height - padding.top - padding.bottom) * step) / 4" stroke="currentColor" class="text-line dark:text-[#356748]" stroke-width="1" />
-        <polygon :points="areaPoints" fill="url(#threat-area)" />
-        <polyline :points="linePoints" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-        <circle v-for="point in coordinates.filter((_, index) => index % 3 === 0 || index === coordinates.length - 1)" :key="point.timestamp" :cx="point.x" :cy="point.y" r="3" fill="#dc2626">
-          <title>{{ hourLabel(point.timestamp) }} · {{ point.value }} incidents</title>
-        </circle>
-        <text v-for="point in coordinates.filter((_, index) => index % 6 === 0 || index === coordinates.length - 1)" :key="`label-${point.timestamp}`" :x="point.x" :y="height - 8" text-anchor="middle" class="fill-muted text-[9px] dark:fill-[#acb9a4]">{{ hourLabel(point.timestamp) }}</text>
-      </svg>
+    <div v-if="loading" class="mt-4 flex h-[212px] items-center justify-center gap-2 rounded-xl bg-canvas/60 text-xs text-muted dark:bg-[#214e3d] dark:text-[#acb9a4]">
+      <LoaderCircle :size="17" class="animate-spin text-brand-600" /> Memuat aktivitas...
     </div>
-    <div v-else class="mt-3 flex h-48 items-center justify-center rounded-xl bg-canvas text-xs text-muted dark:bg-[#214e3d] dark:text-[#acb9a4]">
-      No incident history is available yet.
+
+    <div v-else-if="coordinates.length" class="mt-4 flex min-w-0 gap-2">
+      <div class="relative h-44 w-6 shrink-0 font-mono text-[8px] text-muted dark:text-[#93a38f]" aria-hidden="true">
+        <span
+          v-for="line in gridLines"
+          :key="line.level"
+          class="absolute right-0 -translate-y-1/2"
+          :style="{ top: `${(line.y / height) * 100}%` }"
+        >{{ line.label }}</span>
+      </div>
+
+      <div class="min-w-0 flex-1">
+        <svg
+          :viewBox="`0 0 ${width} ${height}`"
+          preserveAspectRatio="none"
+          class="h-44 w-full overflow-visible"
+          role="img"
+          aria-label="Incident activity during the last 24 hours"
+        >
+          <defs>
+            <linearGradient id="threat-area-gradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#567f38" stop-opacity="0.18" />
+              <stop offset="100%" stop-color="#567f38" stop-opacity="0.015" />
+            </linearGradient>
+          </defs>
+
+          <line
+            v-for="line in gridLines"
+            :key="`grid-${line.level}`"
+            :x1="padding.left"
+            :x2="width - padding.right"
+            :y1="line.y"
+            :y2="line.y"
+            stroke="currentColor"
+            class="text-line dark:text-[#356748]"
+            stroke-width="1"
+            vector-effect="non-scaling-stroke"
+          />
+          <path :d="areaPath" fill="url(#threat-area-gradient)" />
+          <path
+            :d="linePath"
+            fill="none"
+            stroke="#567f38"
+            stroke-width="2.25"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            vector-effect="non-scaling-stroke"
+          />
+
+          <g v-for="point in coordinates" :key="point.timestamp">
+            <circle v-if="point.value" :cx="point.x" :cy="point.y" r="3" fill="#567f38" stroke="white" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+            <circle :cx="point.x" :cy="point.y" r="10" fill="transparent">
+              <title>{{ hourLabel(point.timestamp) }} · {{ point.value }} insiden</title>
+            </circle>
+          </g>
+        </svg>
+
+        <div class="relative mt-1 h-5 font-mono text-[8px] text-muted dark:text-[#93a38f]" aria-hidden="true">
+          <span
+            v-for="(point, index) in xLabels"
+            :key="`label-${point.timestamp}`"
+            class="absolute top-0 whitespace-nowrap"
+            :class="index === 0 ? '' : index === xLabels.length - 1 ? '-translate-x-full' : '-translate-x-1/2'"
+            :style="{ left: `${(point.x / width) * 100}%` }"
+          >{{ hourLabel(point.timestamp) }}</span>
+        </div>
+      </div>
     </div>
-  </section>
+
+    <div v-else class="mt-4 flex h-[212px] items-center justify-center rounded-xl border border-dashed border-line bg-canvas/50 px-4 text-center text-xs text-muted dark:border-[#426f4f] dark:bg-[#214e3d] dark:text-[#acb9a4]">
+      Belum ada riwayat insiden untuk 24 jam terakhir.
+    </div>
+  </article>
 </template>

@@ -409,14 +409,15 @@ after `SECURITY_RAW_RETENTION_DAYS`.
 Admin pages:
 
 - `#/security-overview`
+- `#/security-incidents`
 - `#/security-threats`
 - `#/security-logs`
 
 **Security Overview** is intentionally concise: current posture, the
 highest-priority active incident, the 24-hour trend, collector health, and a
-Hermes-generated response advisory. Detailed normalized events remain under
-**Security Logs**. The former `#/security-incidents` URL remains a compatibility
-alias for Overview.
+Hermes-generated response advisory. Full incident investigation remains under
+**Security Incidents**, while detailed normalized events remain under
+**Security Logs**.
 
 See [`vps-monitor/README.md`](vps-monitor/README.md) for exact Ubuntu packages,
 least-privilege log access, optional narrowly scoped UFW read ACLs, upgrade

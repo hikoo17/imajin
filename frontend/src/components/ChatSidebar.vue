@@ -11,6 +11,7 @@ import {
   Radar,
   RadioTower,
   Server,
+  ShieldAlert,
   ShieldCheck,
   Trash2,
   Users,
@@ -110,7 +111,7 @@ function relativeTime(timestamp) {
         @click="emit('navigate-network')"
       >
         <Network :size="17" class="shrink-0" />
-        <span>Network</span>
+        <span>Network Monitoring</span>
       </button>
       <button
         type="button"
@@ -122,7 +123,7 @@ function relativeTime(timestamp) {
         @click="emit('navigate-vps')"
       >
         <Server :size="17" class="shrink-0" />
-        <span>VPS</span>
+        <span>VPS Monitoring</span>
       </button>
       <button
         type="button"
@@ -134,7 +135,7 @@ function relativeTime(timestamp) {
         @click="emit('navigate-devices')"
       >
         <RadioTower :size="17" class="shrink-0" />
-        <span>IoT</span>
+        <span>IoT Monitoring</span>
       </button>
       <p v-if="currentUser?.role === 'admin'" class="px-3 pb-1 pt-4 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted/75 dark:text-[#89998a]">Security</p>
       <button
@@ -144,6 +145,13 @@ function relativeTime(timestamp) {
         :class="activePage === 'security-overview' ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]' : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
         @click="emit('navigate-security', 'security-overview')"
       ><ShieldCheck :size="17" /><span>Overview</span></button>
+      <button
+        v-if="currentUser?.role === 'admin'"
+        type="button"
+        class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
+        :class="activePage === 'security-incidents' ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]' : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
+        @click="emit('navigate-security', 'security-incidents')"
+      ><ShieldAlert :size="17" /><span>Incidents</span></button>
       <button
         v-if="currentUser?.role === 'admin'"
         type="button"
@@ -208,20 +216,8 @@ function relativeTime(timestamp) {
       </button>
       </nav>
 
-      <section v-if="currentUser?.role === 'admin'" class="mt-auto border-t border-line px-3 pb-3 pt-4 dark:border-[#315f45]" aria-labelledby="intelligence-navigation-heading">
+      <section v-if="currentUser?.role === 'admin'" class="mt-auto px-3 pb-3 pt-4" aria-labelledby="intelligence-navigation-heading">
       <p id="intelligence-navigation-heading" class="px-3 pb-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted/75 dark:text-[#89998a]">Intelligence</p>
-      <button
-        type="button"
-        class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
-        :class="activePage === 'chat'
-          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]'
-          : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
-        title="Chat"
-        @click="emit('navigate-chat')"
-      >
-        <MessageCircle :size="17" class="shrink-0" />
-        <span>Chat</span>
-      </button>
       <button
         type="button"
         class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
@@ -233,6 +229,18 @@ function relativeTime(timestamp) {
       >
         <Mic :size="17" class="shrink-0" />
         <span>Voice</span>
+      </button>
+      <button
+        type="button"
+        class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
+        :class="activePage === 'chat'
+          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]'
+          : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
+        title="Chat"
+        @click="emit('navigate-chat')"
+      >
+        <MessageCircle :size="17" class="shrink-0" />
+        <span>Chat</span>
       </button>
 
       <button
