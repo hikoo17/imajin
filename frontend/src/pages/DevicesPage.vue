@@ -157,12 +157,12 @@ const outputs = computed(() => [
 </script>
 
 <template>
-  <div class="flex h-[100dvh] overflow-hidden bg-canvas text-copy dark:bg-[#17362b] dark:text-[#f2f5ea]">
+  <div class="flex h-[100dvh] overflow-hidden bg-canvas text-copy dark:bg-[#341419] dark:text-[#fff7f7]">
     <Transition name="fade">
       <button
         v-if="mobileSidebarOpen"
         type="button"
-        class="fixed inset-0 z-40 bg-[#1a4033]/35 backdrop-blur-[1px] lg:hidden"
+        class="fixed inset-0 z-40 bg-[#3d1015]/35 backdrop-blur-[1px] lg:hidden"
         aria-label="Tutup navigasi"
         @click="$emit('close-sidebar')"
       />
@@ -192,17 +192,17 @@ const outputs = computed(() => [
       @logout="$emit('logout')"
     />
 
-    <main class="min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-canvas dark:bg-[#17362b]">
-      <header class="sticky top-0 z-20 flex h-[68px] items-center justify-end border-b border-line bg-white/95 px-3 backdrop-blur-xl dark:border-[#315f45] dark:bg-[#16382c]/95 sm:px-6 lg:px-8">
+    <main class="min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-canvas dark:bg-[#341419]">
+      <header class="sticky top-0 z-20 flex h-[68px] items-center justify-end border-b border-line bg-white/95 px-3 backdrop-blur-xl dark:border-[#64252d] dark:bg-[#2b0b0f]/95 sm:px-6 lg:px-8">
         <MobileBrandMark :app-name="appName" class="mr-auto" @open-sidebar="$emit('open-sidebar')" />
         <div class="hidden min-w-0 flex-1 lg:block">
-          <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#b3cb76]">Infrastructure</p>
-          <h1 class="mt-0.5 text-sm font-semibold text-copy dark:text-[#f2f5ea]">IoT Monitoring</h1>
+          <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-accent-300">Infrastructure</p>
+          <h1 class="mt-0.5 text-sm font-semibold text-copy dark:text-[#fff7f7]">IoT Monitoring</h1>
         </div>
         <AccountMenu :user="currentUser" @manage-users="$emit('open-users')" @logout="$emit('logout')" />
         <button
           type="button"
-          class="ml-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-brand-50 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:text-[#adb9a4] dark:hover:bg-brand-600/10 dark:hover:text-[#c9de98]"
+          class="ml-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-brand-50 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:text-[#dac1c4] dark:hover:bg-brand-600/10 dark:hover:text-[#fbd1d5]"
           :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'"
           :title="theme === 'dark' ? 'Light mode' : 'Dark mode'"
           @click="$emit('toggle-theme')"
@@ -215,9 +215,9 @@ const outputs = computed(() => [
       <div class="mx-auto w-full max-w-7xl px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-5 sm:px-7 lg:px-8 lg:pb-8 lg:pt-6">
         <section>
           <div class="min-w-0">
-            <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-700 dark:text-[#b3cb76]">Infrastructure</p>
-            <h2 class="mt-1 text-xl font-semibold tracking-[-0.025em] text-copy dark:text-[#f3f6ec]">IoT Monitoring</h2>
-            <p class="mt-1 text-xs text-muted dark:text-[#acb9a4]">Status perangkat, output fisik, dan event keamanan secara real-time.</p>
+            <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-700 dark:text-accent-300">Infrastructure</p>
+            <h2 class="mt-1 text-xl font-semibold tracking-[-0.025em] text-copy dark:text-[#fff8f8]">IoT Monitoring</h2>
+            <p class="mt-1 text-xs text-muted dark:text-[#d8bfc2]">Status perangkat, output fisik, dan event keamanan secara real-time.</p>
           </div>
         </section>
 
@@ -238,16 +238,16 @@ const outputs = computed(() => [
           >
             <div class="flex items-center justify-between gap-3">
               <div>
-                <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#b3cb76]">Live device</p>
-                <h3 id="iot-security-heading" class="mt-0.5 text-sm font-semibold text-copy dark:text-[#f2f5ea]">IoT & security</h3>
+                <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-accent-300">Live device</p>
+                <h3 id="iot-security-heading" class="mt-0.5 text-sm font-semibold text-copy dark:text-[#fff7f7]">IoT & security</h3>
               </div>
               <span
                 class="inline-flex items-center gap-1.5 text-[10px] font-semibold"
                 :class="{
-                  'text-brand-700 dark:text-[#c1d78a]': connection.tone === 'green',
+                  'text-brand-700 dark:text-brand-200': connection.tone === 'green',
                   'text-red-700 dark:text-red-400': connection.tone === 'red',
                   'text-amber-700 dark:text-amber-400': connection.tone === 'amber',
-                  'text-muted dark:text-[#acb9a4]': connection.tone === 'zinc',
+                  'text-muted dark:text-[#d8bfc2]': connection.tone === 'zinc',
                 }"
               >
                 <component :is="connection.icon" :size="13" />
@@ -259,7 +259,7 @@ const outputs = computed(() => [
               class="mt-3 rounded-xl border p-3"
               :class="{
                 'border-red-200 bg-red-50 text-red-950 dark:border-red-900 dark:bg-red-950/25 dark:text-red-100': activity.tone === 'red',
-                'border-[#e3ead5] bg-brand-50 text-[#385f34] dark:border-brand-600/20 dark:bg-brand-600/10 dark:text-[#e8efd9]': activity.tone === 'green',
+                'border-[#f8e2e5] bg-brand-50 text-[#7d222c] dark:border-brand-600/20 dark:bg-brand-600/10 dark:text-[#fff0f2]': activity.tone === 'green',
                 'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/25 dark:text-amber-100': activity.tone === 'amber',
               }"
               :role="activity.tone === 'red' ? 'alert' : 'status'"
@@ -287,12 +287,12 @@ const outputs = computed(() => [
               </div>
             </div>
 
-            <div class="mt-3 grid grid-cols-3 overflow-hidden rounded-xl border border-line dark:border-[#356845]" aria-label="Status output perangkat">
+            <div class="mt-3 grid grid-cols-3 overflow-hidden rounded-xl border border-line dark:border-[#6f2932]" aria-label="Status output perangkat">
               <div
                 v-for="(output, index) in outputs"
                 :key="output.key"
                 class="min-w-0 p-2.5"
-                :class="index ? 'border-l border-line dark:border-[#356845]' : ''"
+                :class="index ? 'border-l border-line dark:border-[#6f2932]' : ''"
               >
                 <div class="flex items-center justify-between gap-1">
                   <component
@@ -300,16 +300,16 @@ const outputs = computed(() => [
                     :size="15"
                     :class="output.state === 'ON' && output.tone === 'red' ? 'text-red-600' : output.state === 'ON' && output.tone === 'green' ? 'text-brand-600' : 'text-muted'"
                   />
-                  <span class="font-mono text-[8px] text-muted dark:text-[#acb9a4]">{{ output.pin }}</span>
+                  <span class="font-mono text-[8px] text-muted dark:text-[#d8bfc2]">{{ output.pin }}</span>
                 </div>
-                <p class="mt-2 truncate text-[9px] font-medium text-muted dark:text-[#acb9a4]" :title="output.description">{{ output.label }}</p>
-                <p class="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-copy dark:text-[#f2f5ea]">
+                <p class="mt-2 truncate text-[9px] font-medium text-muted dark:text-[#d8bfc2]" :title="output.description">{{ output.label }}</p>
+                <p class="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-copy dark:text-[#fff7f7]">
                   <span
                     class="h-1.5 w-1.5 rounded-full"
                     :class="{
                       'bg-red-500': output.state === 'ON' && output.tone === 'red',
                       'bg-brand-600': output.state === 'ON' && output.tone === 'green',
-                      'bg-[#adb8aa]': output.state === 'OFF',
+                      'bg-[#cbb7ba]': output.state === 'OFF',
                       'bg-amber-500': !['ON', 'OFF'].includes(output.state),
                     }"
                   />
@@ -318,28 +318,28 @@ const outputs = computed(() => [
               </div>
             </div>
 
-            <div v-if="securityEvent" class="mt-3 grid grid-cols-3 overflow-hidden rounded-xl border border-line dark:border-[#356845]">
+            <div v-if="securityEvent" class="mt-3 grid grid-cols-3 overflow-hidden rounded-xl border border-line dark:border-[#6f2932]">
               <div class="min-w-0 p-2.5">
-                <p class="text-[9px] font-medium text-muted dark:text-[#acb9a4]">Sumber</p>
-                <p class="mt-0.5 truncate text-[10px] font-semibold text-copy dark:text-[#f2f5ea]" :title="securityEvent.source">
+                <p class="text-[9px] font-medium text-muted dark:text-[#d8bfc2]">Sumber</p>
+                <p class="mt-0.5 truncate text-[10px] font-semibold text-copy dark:text-[#fff7f7]" :title="securityEvent.source">
                   {{ securityEvent.source }}
                 </p>
               </div>
-              <div class="min-w-0 border-l border-line p-2.5 dark:border-[#356845]">
-                <p class="text-[9px] font-medium text-muted dark:text-[#acb9a4]">Event</p>
-                <p class="mt-0.5 truncate text-[10px] font-semibold text-copy dark:text-[#f2f5ea]" :title="securityEvent.event_type">
+              <div class="min-w-0 border-l border-line p-2.5 dark:border-[#6f2932]">
+                <p class="text-[9px] font-medium text-muted dark:text-[#d8bfc2]">Event</p>
+                <p class="mt-0.5 truncate text-[10px] font-semibold text-copy dark:text-[#fff7f7]" :title="securityEvent.event_type">
                   {{ securityEvent.event_type }}
                 </p>
               </div>
-              <div class="min-w-0 border-l border-line p-2.5 dark:border-[#356845]">
-                <p class="text-[9px] font-medium text-muted dark:text-[#acb9a4]">Severity</p>
-                <p class="mt-0.5 truncate text-[10px] font-semibold uppercase text-copy dark:text-[#f2f5ea]">
+              <div class="min-w-0 border-l border-line p-2.5 dark:border-[#6f2932]">
+                <p class="text-[9px] font-medium text-muted dark:text-[#d8bfc2]">Severity</p>
+                <p class="mt-0.5 truncate text-[10px] font-semibold uppercase text-copy dark:text-[#fff7f7]">
                   {{ securityEvent.severity }}
                 </p>
               </div>
-              <div v-if="securityEvent.source_ip" class="col-span-3 min-w-0 border-t border-line p-2.5 dark:border-[#356845]">
-                <p class="text-[9px] font-medium text-muted dark:text-[#acb9a4]">IP sumber</p>
-                <p class="mt-0.5 truncate font-mono text-[10px] font-semibold text-copy dark:text-[#f2f5ea]">
+              <div v-if="securityEvent.source_ip" class="col-span-3 min-w-0 border-t border-line p-2.5 dark:border-[#6f2932]">
+                <p class="text-[9px] font-medium text-muted dark:text-[#d8bfc2]">IP sumber</p>
+                <p class="mt-0.5 truncate font-mono text-[10px] font-semibold text-copy dark:text-[#fff7f7]">
                   {{ securityEvent.source_ip }}
                 </p>
               </div>

@@ -76,11 +76,11 @@ function relativeTime(timestamp) {
 
 <template>
   <aside
-    class="fixed inset-y-0 left-0 z-50 flex w-[min(20rem,88vw)] shrink-0 flex-col overflow-hidden border-r border-line bg-white shadow-soft transition-[transform,width] duration-200 dark:border-[#315f45] dark:bg-[#16382c] lg:relative lg:z-20 lg:w-[248px] lg:translate-x-0 lg:shadow-none"
+    class="fixed inset-y-0 left-0 z-50 flex w-[min(20rem,88vw)] shrink-0 flex-col overflow-hidden border-r border-line bg-white shadow-soft transition-[transform,width] duration-200 dark:border-[#64252d] dark:bg-[#2b0b0f] lg:relative lg:z-20 lg:w-[248px] lg:translate-x-0 lg:shadow-none"
     :class="mobileOpen ? 'translate-x-0' : '-translate-x-full'"
     aria-label="Application navigation"
   >
-    <div class="relative z-10 flex h-[68px] shrink-0 items-center justify-center border-b border-line bg-white px-14 dark:border-[#315f45] dark:bg-[#16382c]">
+    <div class="relative z-10 flex h-[68px] shrink-0 items-center justify-center border-b border-line bg-white px-14 dark:border-[#64252d] dark:bg-[#2b0b0f]">
       <div class="flex min-w-0 items-center justify-center">
         <img
           src="/imajin-logo.png"
@@ -90,7 +90,7 @@ function relativeTime(timestamp) {
       </div>
       <button
         type="button"
-        class="absolute right-3 inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-canvas hover:text-copy focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:hover:bg-[#17362b] dark:hover:text-white lg:hidden"
+        class="absolute right-3 inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-canvas hover:text-copy focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:hover:bg-[#341419] dark:hover:text-white lg:hidden"
         aria-label="Close navigation"
         @click="emit('close-mobile')"
       >
@@ -100,13 +100,13 @@ function relativeTime(timestamp) {
 
     <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <nav class="space-y-1 px-3 pb-5 pt-2" aria-label="Main navigation">
-      <p class="px-3 pb-1 pt-4 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted/75 dark:text-[#89998a]">Infrastructure</p>
+      <p class="px-3 pb-1 pt-4 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted/75 dark:text-[#aa9397]">Infrastructure</p>
       <button
         type="button"
         class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
         :class="activePage === 'network'
-          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]'
-          : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
+          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-brand-200'
+          : 'text-[#756568] hover:bg-canvas hover:text-copy dark:text-[#dac1c4] dark:hover:bg-[#341419] dark:hover:text-white'"
         title="Network Monitoring"
         @click="emit('navigate-network')"
       >
@@ -117,8 +117,8 @@ function relativeTime(timestamp) {
         type="button"
         class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
         :class="activePage === 'vps'
-          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]'
-          : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
+          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-brand-200'
+          : 'text-[#756568] hover:bg-canvas hover:text-copy dark:text-[#dac1c4] dark:hover:bg-[#341419] dark:hover:text-white'"
         title="VPS Monitoring"
         @click="emit('navigate-vps')"
       >
@@ -129,51 +129,51 @@ function relativeTime(timestamp) {
         type="button"
         class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
         :class="activePage === 'iot'
-          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]'
-          : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
+          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-brand-200'
+          : 'text-[#756568] hover:bg-canvas hover:text-copy dark:text-[#dac1c4] dark:hover:bg-[#341419] dark:hover:text-white'"
         title="IoT Monitoring"
         @click="emit('navigate-devices')"
       >
         <RadioTower :size="17" class="shrink-0" />
         <span>IoT Monitoring</span>
       </button>
-      <p v-if="currentUser?.role === 'admin'" class="px-3 pb-1 pt-4 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted/75 dark:text-[#89998a]">Security</p>
+      <p v-if="currentUser?.role === 'admin'" class="px-3 pb-1 pt-4 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted/75 dark:text-[#aa9397]">Security</p>
       <button
         v-if="currentUser?.role === 'admin'"
         type="button"
         class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
-        :class="activePage === 'security-overview' ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]' : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
+        :class="activePage === 'security-overview' ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-brand-200' : 'text-[#756568] hover:bg-canvas hover:text-copy dark:text-[#dac1c4] dark:hover:bg-[#341419] dark:hover:text-white'"
         @click="emit('navigate-security', 'security-overview')"
       ><ShieldCheck :size="17" /><span>Overview</span></button>
       <button
         v-if="currentUser?.role === 'admin'"
         type="button"
         class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
-        :class="activePage === 'security-incidents' ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]' : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
+        :class="activePage === 'security-incidents' ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-brand-200' : 'text-[#756568] hover:bg-canvas hover:text-copy dark:text-[#dac1c4] dark:hover:bg-[#341419] dark:hover:text-white'"
         @click="emit('navigate-security', 'security-incidents')"
       ><ShieldAlert :size="17" /><span>Incidents</span></button>
       <button
         v-if="currentUser?.role === 'admin'"
         type="button"
         class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
-        :class="activePage === 'security-threats' ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]' : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
+        :class="activePage === 'security-threats' ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-brand-200' : 'text-[#756568] hover:bg-canvas hover:text-copy dark:text-[#dac1c4] dark:hover:bg-[#341419] dark:hover:text-white'"
         @click="emit('navigate-security', 'security-threats')"
       ><Radar :size="17" /><span>Threat Detection</span></button>
       <button
         v-if="currentUser?.role === 'admin'"
         type="button"
         class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
-        :class="activePage === 'security-logs' ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]' : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
+        :class="activePage === 'security-logs' ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-brand-200' : 'text-[#756568] hover:bg-canvas hover:text-copy dark:text-[#dac1c4] dark:hover:bg-[#341419] dark:hover:text-white'"
         @click="emit('navigate-security', 'security-logs')"
       ><BookOpen :size="17" /><span>Logs</span></button>
-      <p class="px-3 pb-1 pt-4 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted/75 dark:text-[#89998a]">System</p>
+      <p class="px-3 pb-1 pt-4 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted/75 dark:text-[#aa9397]">System</p>
       <a
         v-if="currentUser?.role === 'admin'"
         href="#/backups"
         class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
         :class="activePage === 'backups'
-          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]'
-          : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
+          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-brand-200'
+          : 'text-[#756568] hover:bg-canvas hover:text-copy dark:text-[#dac1c4] dark:hover:bg-[#341419] dark:hover:text-white'"
         title="Backup Downloads"
         @click="emit('close-mobile')"
       >
@@ -185,8 +185,8 @@ function relativeTime(timestamp) {
         type="button"
         class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
         :class="activePage === 'users'
-          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]'
-          : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
+          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-brand-200'
+          : 'text-[#756568] hover:bg-canvas hover:text-copy dark:text-[#dac1c4] dark:hover:bg-[#341419] dark:hover:text-white'"
         title="User Management"
         @click="emit('navigate-users')"
       >
@@ -197,7 +197,7 @@ function relativeTime(timestamp) {
         type="button"
         role="switch"
         :aria-checked="theme === 'dark'"
-        class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium text-[#667266] transition hover:bg-canvas hover:text-copy focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white"
+        class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium text-[#756568] transition hover:bg-canvas hover:text-copy focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:text-[#dac1c4] dark:hover:bg-[#341419] dark:hover:text-white"
         title="Toggle dark mode"
         @click="emit('toggle-theme')"
       >
@@ -205,7 +205,7 @@ function relativeTime(timestamp) {
         <span class="flex-1 text-left">Dark mode</span>
         <span
           class="relative h-5 w-9 shrink-0 rounded-full transition-colors"
-          :class="theme === 'dark' ? 'bg-brand-600' : 'bg-[#d4ddce]'"
+          :class="theme === 'dark' ? 'bg-brand-600' : 'bg-[#e5d5d8]'"
           aria-hidden="true"
         >
           <span
@@ -217,13 +217,13 @@ function relativeTime(timestamp) {
       </nav>
 
       <section v-if="currentUser?.role === 'admin'" class="mt-auto px-3 pb-3 pt-4" aria-labelledby="intelligence-navigation-heading">
-      <p id="intelligence-navigation-heading" class="px-3 pb-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted/75 dark:text-[#89998a]">Intelligence</p>
+      <p id="intelligence-navigation-heading" class="px-3 pb-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted/75 dark:text-[#aa9397]">Intelligence</p>
       <button
         type="button"
         class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
         :class="activePage === 'voice'
-          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]'
-          : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
+          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-brand-200'
+          : 'text-[#756568] hover:bg-canvas hover:text-copy dark:text-[#dac1c4] dark:hover:bg-[#341419] dark:hover:text-white'"
         title="Voice"
         @click="emit('navigate-voice')"
       >
@@ -234,8 +234,8 @@ function relativeTime(timestamp) {
         type="button"
         class="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[12px] font-medium transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
         :class="activePage === 'chat'
-          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-[#c1d78a]'
-          : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
+          ? 'bg-brand-100 text-brand-700 dark:bg-brand-600/15 dark:text-brand-200'
+          : 'text-[#756568] hover:bg-canvas hover:text-copy dark:text-[#dac1c4] dark:hover:bg-[#341419] dark:hover:text-white'"
         title="Chat"
         @click="emit('navigate-chat')"
       >
@@ -245,7 +245,7 @@ function relativeTime(timestamp) {
 
       <button
         type="button"
-        class="dashboard-card mt-3 flex h-10 w-full items-center gap-3 px-3 text-[12px] font-medium text-copy transition hover:border-[#d3dec9] hover:bg-brand-50 focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:text-[#e8eee2] dark:hover:border-[#4e7255] dark:hover:bg-[#275c48]"
+        class="dashboard-card mt-3 flex h-10 w-full items-center gap-3 px-3 text-[12px] font-medium text-copy transition hover:border-[#e8d5d9] hover:bg-brand-50 focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:text-[#f6ebed] dark:hover:border-[#87555d] dark:hover:bg-[#5d1a22]"
         title="New chat"
         @click="emit('new-chat')"
       >
@@ -255,7 +255,7 @@ function relativeTime(timestamp) {
 
       <p
         v-if="conversations.length"
-        class="px-3 pb-2 pt-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted/80 dark:text-[#89998a]"
+        class="px-3 pb-2 pt-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted/80 dark:text-[#aa9397]"
       >
         Recent conversations
       </p>
@@ -269,8 +269,8 @@ function relativeTime(timestamp) {
             type="button"
             class="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm transition focus:outline-none focus:ring-2 focus:ring-brand-600/30"
             :class="conversation.id === activeId
-              ? 'bg-brand-50 text-brand-700 dark:bg-brand-600/10 dark:text-[#cbdf9a]'
-              : 'text-[#667266] hover:bg-canvas hover:text-copy dark:text-[#adb9a4] dark:hover:bg-[#17362b] dark:hover:text-white'"
+              ? 'bg-brand-50 text-brand-700 dark:bg-brand-600/10 dark:text-[#fbd2d7]'
+              : 'text-[#756568] hover:bg-canvas hover:text-copy dark:text-[#dac1c4] dark:hover:bg-[#341419] dark:hover:text-white'"
             :title="conversation.title"
             @click="emit('select', conversation.id)"
           >
@@ -281,7 +281,7 @@ function relativeTime(timestamp) {
               {{ conversation.title }}
             </span>
             <span
-              class="absolute right-3 shrink-0 text-[10px] text-muted/70 transition-opacity group-hover/item:opacity-0 dark:text-[#718171]"
+              class="absolute right-3 shrink-0 text-[10px] text-muted/70 transition-opacity group-hover/item:opacity-0 dark:text-[#8a787c]"
             >
               {{ relativeTime(conversation.updatedAt) }}
             </span>

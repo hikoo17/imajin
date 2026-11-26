@@ -25,5 +25,9 @@ MIKROTIK_PRIVATE_KEY_PATH=/etc/vistra-security-monitor/mikrotik_id_ed25519
 MIKROTIK_KNOWN_HOSTS_PATH=/etc/vistra-security-monitor/mikrotik_known_hosts
 MIKROTIK_CONNECT_TIMEOUT=10
 MIKROTIK_HISTORY_LIMIT=60
+# Security polling reads only RouterOS memory logs. Firewall evidence is accepted
+# only when its configured log prefix matches config.json.
+MIKROTIK_SECURITY_ENABLED=true
+MIKROTIK_SECURITY_POLL_INTERVAL=15
 VISTRA_MONITOR_DRY_RUN=false
 LOG_LEVEL=INFO

@@ -2,21 +2,31 @@
 
 from __future__ import annotations
 
+import hashlib
+import ipaddress
 import json
+import logging
 import os
 import re
 import subprocess
+import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
 from .config import MikrotikConfig
+from .events import SecurityEvent, event_uid, redact_log_line
 
 
 MIKROTIK_SCHEMA_VERSION = 1
 MIKROTIK_INTERVAL_SECONDS = 60
 MAX_PAYLOAD_BYTES = 120_000
 MAX_SSH_OUTPUT_BYTES = 512_000
+MAX_SECURITY_LOG_RECORDS = 4_096
+SECURITY_LOG_MARKER = "VISTRA_SECURITY_LOGS="
+MIKROTIK_AUTH_SOURCE = "mikrotik-auth"
+MIKROTIK_FIREWALL_SOURCE = "mikrotik-firewall"
 REQUIRED_SAMPLE_FIELDS = {
     "timestamp",
     "cpu_percent",
@@ -59,10 +69,96 @@ ROUTEROS_SNAPSHOT_COMMAND = "; ".join(
         ':put ("VISTRA_BRIDGE_HOSTS=" . [/interface bridge host print count-only])',
     )
 )
+ROUTEROS_SECURITY_COMMAND = (
+    ':put ("VISTRA_SECURITY_LOGS=" . '
+    '[:serialize to=json value=[/log print as-value]])'
+)
+LOGIN_FAILURE_PATTERN = re.compile(
+    r"\blogin failure for user [\"']?(?P<username>[^\s\"']+)[\"']? "
+    r"from (?P<source_ip>\[[0-9a-f:.]+\]|[0-9a-f:.]+) "
+    r"via (?P<service>[A-Za-z0-9._-]+)",
+    re.IGNORECASE,
+)
+FLOW_PATTERN = re.compile(
+    r"(?P<source>\[[0-9a-f:.]+\](?::\d{1,5})?|[0-9a-f:.]+)"
+    r"->"
+    r"(?P<destination>\[[0-9a-f:.]+\](?::\d{1,5})?|[0-9a-f:.]+)",
+    re.IGNORECASE,
+)
+PROTOCOL_PATTERN = re.compile(r"\bproto\s+(?P<protocol>[A-Za-z0-9_-]+)", re.IGNORECASE)
+INPUT_INTERFACE_PATTERN = re.compile(r"\bin:(?P<interface>[^\s,]+)", re.IGNORECASE)
+PORT_SERVICES = {
+    21: "ftp",
+    22: "ssh",
+    23: "telnet",
+    53: "dns",
+    80: "http",
+    443: "https",
+    8291: "winbox",
+    8728: "routeros-api",
+    8729: "routeros-api-ssl",
+}
+
+
+logger = logging.getLogger(__name__)
 
 
 class MikrotikCollectionError(RuntimeError):
     pass
+
+
+def _routeros_ssh_command(config: MikrotikConfig, remote_command: str) -> list[str]:
+    return [
+        "ssh",
+        "-i",
+        str(config.private_key_path),
+        "-p",
+        str(config.port),
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "IdentitiesOnly=yes",
+        "-o",
+        "StrictHostKeyChecking=yes",
+        "-o",
+        f"UserKnownHostsFile={config.known_hosts_path}",
+        "-o",
+        f"ConnectTimeout={config.connect_timeout_seconds}",
+        "-o",
+        "LogLevel=ERROR",
+        f"{config.username}@{config.host}",
+        remote_command,
+    ]
+
+
+def _run_routeros_command(
+    config: MikrotikConfig,
+    remote_command: str,
+    *,
+    runner: Callable[..., subprocess.CompletedProcess[str]],
+) -> str:
+    try:
+        completed = runner(
+            _routeros_ssh_command(config, remote_command),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="strict",
+            timeout=config.connect_timeout_seconds + 20,
+            check=False,
+            shell=False,
+        )
+    except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+        raise MikrotikCollectionError(
+            "could not execute the pinned RouterOS SSH collector"
+        ) from exc
+    if completed.returncode != 0:
+        raise MikrotikCollectionError(
+            f"RouterOS SSH collector exited with status {completed.returncode}"
+        )
+    if len(completed.stdout.encode("utf-8")) > MAX_SSH_OUTPUT_BYTES:
+        raise MikrotikCollectionError("RouterOS SSH output exceeds the safety limit")
+    return completed.stdout
 
 
 def parse_routeros_duration(value: object) -> int:
@@ -306,51 +402,284 @@ def collect_routeros_snapshot(
 ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
     if not config.enabled:
         raise MikrotikCollectionError("MikroTik collection is not enabled")
-    target = f"{config.username}@{config.host}"
-    command = [
-        "ssh",
-        "-i",
-        str(config.private_key_path),
-        "-p",
-        str(config.port),
-        "-o",
-        "BatchMode=yes",
-        "-o",
-        "IdentitiesOnly=yes",
-        "-o",
-        "StrictHostKeyChecking=yes",
-        "-o",
-        f"UserKnownHostsFile={config.known_hosts_path}",
-        "-o",
-        f"ConnectTimeout={config.connect_timeout_seconds}",
-        "-o",
-        "LogLevel=ERROR",
-        target,
-        ROUTEROS_SNAPSHOT_COMMAND,
-    ]
-    try:
-        completed = runner(
-            command,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="strict",
-            timeout=config.connect_timeout_seconds + 20,
-            check=False,
-            shell=False,
-        )
-    except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
-        raise MikrotikCollectionError("could not execute the pinned RouterOS SSH collector") from exc
-    if completed.returncode != 0:
-        raise MikrotikCollectionError(
-            f"RouterOS SSH collector exited with status {completed.returncode}"
-        )
     return parse_routeros_snapshot(
-        completed.stdout,
+        _run_routeros_command(
+            config,
+            ROUTEROS_SNAPSHOT_COMMAND,
+            runner=runner,
+        ),
         source_id=config.source_id,
         traffic_interfaces=config.traffic_interfaces,
         now=now,
     )
+
+
+def _clean_log_value(value: object, *, maximum: int) -> str:
+    if not isinstance(value, str):
+        return ""
+    cleaned = "".join(character if ord(character) >= 32 else " " for character in value)
+    return cleaned.strip()[:maximum]
+
+
+def _firewall_prefix(message: str, prefixes: tuple[str, ...]) -> str | None:
+    normalized = message.lstrip()
+    folded = normalized.casefold()
+    for prefix in prefixes:
+        if not folded.startswith(prefix.casefold()):
+            continue
+        remainder = normalized[len(prefix) :]
+        if not remainder or remainder[0].isspace() or remainder[0] in ":,-":
+            return prefix
+    return None
+
+
+def _security_log_candidate(
+    message: str,
+    topics: str,
+    firewall_prefixes: tuple[str, ...],
+) -> bool:
+    topic_names = {item.strip().casefold() for item in topics.split(",")}
+    if (
+        topic_names.intersection({"system", "account"})
+        and LOGIN_FAILURE_PATTERN.search(message)
+    ):
+        return True
+    return "firewall" in topic_names and _firewall_prefix(message, firewall_prefixes) is not None
+
+
+def parse_routeros_security_output(
+    raw: str,
+    *,
+    firewall_prefixes: tuple[str, ...],
+) -> list[dict[str, str]]:
+    """Validate and retain only RouterOS records that can produce security evidence."""
+    if len(raw.encode("utf-8")) > MAX_SSH_OUTPUT_BYTES:
+        raise MikrotikCollectionError("RouterOS SSH output exceeds the safety limit")
+    encoded = None
+    for line in raw.splitlines():
+        line = line.strip()
+        if line.startswith(SECURITY_LOG_MARKER):
+            encoded = line[len(SECURITY_LOG_MARKER) :].strip()
+            break
+    if encoded is None:
+        raise MikrotikCollectionError("RouterOS output is missing the security log section")
+    try:
+        records = json.loads(encoded)
+    except json.JSONDecodeError as exc:
+        raise MikrotikCollectionError("RouterOS security log output is invalid") from exc
+    if isinstance(records, dict):
+        records = [records]
+    if not isinstance(records, list) or len(records) > MAX_SECURITY_LOG_RECORDS:
+        raise MikrotikCollectionError("RouterOS security logs must be a bounded record list")
+
+    result: list[dict[str, str]] = []
+    for item in records:
+        if not isinstance(item, dict):
+            raise MikrotikCollectionError("RouterOS security logs contain an invalid record")
+        message = _clean_log_value(item.get("message"), maximum=4_096)
+        raw_topics = item.get("topics", "")
+        if isinstance(raw_topics, list):
+            topics = ",".join(
+                _clean_log_value(value, maximum=64) for value in raw_topics
+            )[:256]
+        else:
+            topics = _clean_log_value(raw_topics, maximum=256)
+        if not message or not _security_log_candidate(
+            message,
+            topics,
+            firewall_prefixes,
+        ):
+            continue
+        result.append(
+            {
+                "id": _clean_log_value(item.get(".id") or item.get("id"), maximum=64),
+                "time": _clean_log_value(item.get("time"), maximum=64),
+                "topics": topics,
+                "message": message,
+            }
+        )
+    return result
+
+
+def routeros_log_fingerprint(record: dict[str, str]) -> str:
+    digest = hashlib.sha256()
+    for name in ("id", "time", "topics", "message"):
+        digest.update(str(record.get(name, "")).encode("utf-8", errors="replace"))
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def _ip(value: str) -> str | None:
+    try:
+        return str(ipaddress.ip_address(value.strip().strip("[]")))
+    except ValueError:
+        return None
+
+
+def _port(value: str) -> int | None:
+    try:
+        port = int(value)
+    except (TypeError, ValueError):
+        return None
+    return port if 1 <= port <= 65_535 else None
+
+
+def _endpoint(value: str, *, expect_port: bool) -> tuple[str | None, int | None]:
+    value = value.strip().strip(",;")
+    if value.startswith("["):
+        closing = value.find("]")
+        if closing > 0:
+            address = _ip(value[1:closing])
+            suffix = value[closing + 1 :]
+            return address, _port(suffix[1:]) if suffix.startswith(":") else None
+    if expect_port and ":" in value:
+        address, separator, raw_port = value.rpartition(":")
+        parsed_address = _ip(address)
+        parsed_port = _port(raw_port)
+        if separator and parsed_address and parsed_port:
+            return parsed_address, parsed_port
+    return _ip(value), None
+
+
+def routeros_security_event(
+    record: dict[str, str],
+    *,
+    config: MikrotikConfig,
+    observed_at: float,
+) -> SecurityEvent | None:
+    """Normalize one validated RouterOS log record without trusting its contents."""
+    message = record.get("message", "")
+    fingerprint = routeros_log_fingerprint(record)
+    common_metadata = {
+        "router_id": config.source_id,
+        "router_time": record.get("time") or None,
+        "topics": record.get("topics") or None,
+        "log_fingerprint": fingerprint,
+    }
+    topic_names = {
+        item.strip().casefold() for item in record.get("topics", "").split(",")
+    }
+    login_match = (
+        LOGIN_FAILURE_PATTERN.search(message)
+        if topic_names.intersection({"system", "account"})
+        else None
+    )
+    if login_match:
+        source_ip = _ip(login_match.group("source_ip"))
+        service = login_match.group("service").lower()[:64]
+        username = login_match.group("username")[:128]
+        return SecurityEvent(
+            event_uid=event_uid("mikrotik-auth", config.source_id, fingerprint),
+            event_type="mikrotik_auth_failed",
+            source=MIKROTIK_AUTH_SOURCE,
+            severity="low",
+            classification="observed",
+            description="MikroTik management authentication failed",
+            observed_at=observed_at,
+            source_ip=source_ip,
+            username=username,
+            target_service=service,
+            raw_event=redact_log_line(message),
+            metadata={"parser_id": "routeros-login-failure", **common_metadata},
+        )
+
+    prefix = _firewall_prefix(message, config.firewall_log_prefixes)
+    if prefix is None or "firewall" not in topic_names:
+        return None
+    protocol_match = PROTOCOL_PATTERN.search(message)
+    protocol = protocol_match.group("protocol").lower()[:16] if protocol_match else None
+    flow_match = FLOW_PATTERN.search(message)
+    if flow_match is None:
+        return None
+    has_ports = protocol in {"tcp", "udp", "sctp", "dccp"}
+    source_ip, source_port = _endpoint(
+        flow_match.group("source"),
+        expect_port=has_ports,
+    )
+    destination_ip, destination_port = _endpoint(
+        flow_match.group("destination"),
+        expect_port=has_ports,
+    )
+    if source_ip is None:
+        return None
+    interface_match = INPUT_INTERFACE_PATTERN.search(message)
+    target_service = PORT_SERVICES.get(destination_port or 0, "routeros-input")
+    return SecurityEvent(
+        event_uid=event_uid("mikrotik-firewall", config.source_id, fingerprint),
+        event_type="mikrotik_firewall_drop",
+        source=MIKROTIK_FIREWALL_SOURCE,
+        severity="low",
+        classification="observed",
+        description="MikroTik firewall dropped an inbound connection",
+        observed_at=observed_at,
+        source_ip=source_ip,
+        destination_port=destination_port,
+        protocol=protocol,
+        target_service=target_service,
+        raw_event=redact_log_line(message),
+        metadata={
+            "parser_id": "routeros-firewall-drop",
+            "firewall_action": "drop",
+            "log_prefix": prefix,
+            "source_port": source_port,
+            "destination_ip": destination_ip,
+            "input_interface": (
+                interface_match.group("interface")[:64] if interface_match else None
+            ),
+            **common_metadata,
+        },
+    )
+
+
+def collect_routeros_security_logs(
+    config: MikrotikConfig,
+    *,
+    runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> list[dict[str, str]]:
+    if not config.enabled or not config.security_enabled:
+        raise MikrotikCollectionError("MikroTik security collection is not enabled")
+    return parse_routeros_security_output(
+        _run_routeros_command(
+            config,
+            ROUTEROS_SECURITY_COMMAND,
+            runner=runner,
+        ),
+        firewall_prefixes=config.firewall_log_prefixes,
+    )
+
+
+MikrotikLogSink = Callable[[list[dict[str, str]], float], None]
+MikrotikStatusSink = Callable[[bool, float, int, str | None], None]
+
+
+def start_mikrotik_security_source(
+    config: MikrotikConfig,
+    sink: MikrotikLogSink,
+    status_sink: MikrotikStatusSink,
+    stop_event: threading.Event,
+) -> threading.Thread:
+    """Start bounded read-only polling without blocking local VPS collection."""
+
+    def follow() -> None:
+        while not stop_event.is_set():
+            try:
+                records = collect_routeros_security_logs(config)
+                observed_at = time.time()
+                sink(records, observed_at)
+                status_sink(True, observed_at, len(records), None)
+            except MikrotikCollectionError as exc:
+                observed_at = time.time()
+                logger.warning("MikroTik security collection failed: %s", exc)
+                status_sink(False, observed_at, 0, type(exc).__name__)
+            stop_event.wait(config.security_poll_interval_seconds)
+
+    thread = threading.Thread(
+        target=follow,
+        name=f"source-{config.source_id}-security",
+        daemon=True,
+    )
+    thread.start()
+    return thread
 
 
 def update_mikrotik_history(

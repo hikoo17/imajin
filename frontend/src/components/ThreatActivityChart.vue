@@ -81,22 +81,22 @@ function hourLabel(value) {
 </script>
 
 <template>
-  <article class="min-w-0 rounded-2xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(23,54,43,0.04)] dark:border-[#356845] dark:bg-[#1d4436] sm:p-5" aria-labelledby="threat-chart-title">
+  <article class="min-w-0 rounded-2xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(52,20,25,0.04)] dark:border-[#6f2932] dark:bg-[#431218] sm:p-5" aria-labelledby="threat-chart-title">
     <div class="flex items-start justify-between gap-3">
       <div>
-        <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#b3cb76]">Activity</p>
+        <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-accent-300">Activity</p>
         <h3 id="threat-chart-title" class="mt-1 text-sm font-semibold">Incident trend · 24 hours</h3>
-        <p class="mt-1 text-[9px] text-muted dark:text-[#acb9a4]">Insiden baru per jam dari telemetry tervalidasi.</p>
+        <p class="mt-1 text-[9px] text-muted dark:text-[#d8bfc2]">Insiden baru per jam dari telemetry tervalidasi.</p>
       </div>
-      <span class="shrink-0 rounded-full border border-line bg-canvas px-2.5 py-1.5 font-mono text-[9px] font-semibold text-muted dark:border-[#426f4f] dark:bg-[#214e3d] dark:text-[#acb9a4]">Peak: {{ peak }}</span>
+      <span class="shrink-0 rounded-full border border-line bg-canvas px-2.5 py-1.5 font-mono text-[9px] font-semibold text-muted dark:border-[#83343e] dark:bg-[#51171d] dark:text-[#d8bfc2]">Peak: {{ peak }}</span>
     </div>
 
-    <div v-if="loading" class="mt-4 flex h-[212px] items-center justify-center gap-2 rounded-xl bg-canvas/60 text-xs text-muted dark:bg-[#214e3d] dark:text-[#acb9a4]">
+    <div v-if="loading" class="mt-4 flex h-[212px] items-center justify-center gap-2 rounded-xl bg-canvas/60 text-xs text-muted dark:bg-[#51171d] dark:text-[#d8bfc2]">
       <LoaderCircle :size="17" class="animate-spin text-brand-600" /> Memuat aktivitas...
     </div>
 
     <div v-else-if="coordinates.length" class="mt-4 flex min-w-0 gap-2">
-      <div class="relative h-44 w-6 shrink-0 font-mono text-[8px] text-muted dark:text-[#93a38f]" aria-hidden="true">
+      <div class="relative h-44 w-6 shrink-0 font-mono text-[8px] text-muted dark:text-[#b69da1]" aria-hidden="true">
         <span
           v-for="line in gridLines"
           :key="line.level"
@@ -115,8 +115,8 @@ function hourLabel(value) {
         >
           <defs>
             <linearGradient id="threat-area-gradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#567f38" stop-opacity="0.18" />
-              <stop offset="100%" stop-color="#567f38" stop-opacity="0.015" />
+              <stop offset="0%" stop-color="#9e2a35" stop-opacity="0.18" />
+              <stop offset="100%" stop-color="#9e2a35" stop-opacity="0.015" />
             </linearGradient>
           </defs>
 
@@ -128,7 +128,7 @@ function hourLabel(value) {
             :y1="line.y"
             :y2="line.y"
             stroke="currentColor"
-            class="text-line dark:text-[#356748]"
+            class="text-line dark:text-[#6c2831]"
             stroke-width="1"
             vector-effect="non-scaling-stroke"
           />
@@ -136,7 +136,7 @@ function hourLabel(value) {
           <path
             :d="linePath"
             fill="none"
-            stroke="#567f38"
+            stroke="#9e2a35"
             stroke-width="2.25"
             stroke-linecap="round"
             stroke-linejoin="round"
@@ -144,14 +144,14 @@ function hourLabel(value) {
           />
 
           <g v-for="point in coordinates" :key="point.timestamp">
-            <circle v-if="point.value" :cx="point.x" :cy="point.y" r="3" fill="#567f38" stroke="white" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+            <circle v-if="point.value" :cx="point.x" :cy="point.y" r="3" fill="#9e2a35" stroke="white" stroke-width="1.5" vector-effect="non-scaling-stroke" />
             <circle :cx="point.x" :cy="point.y" r="10" fill="transparent">
               <title>{{ hourLabel(point.timestamp) }} · {{ point.value }} insiden</title>
             </circle>
           </g>
         </svg>
 
-        <div class="relative mt-1 h-5 font-mono text-[8px] text-muted dark:text-[#93a38f]" aria-hidden="true">
+        <div class="relative mt-1 h-5 font-mono text-[8px] text-muted dark:text-[#b69da1]" aria-hidden="true">
           <span
             v-for="(point, index) in xLabels"
             :key="`label-${point.timestamp}`"
@@ -163,7 +163,7 @@ function hourLabel(value) {
       </div>
     </div>
 
-    <div v-else class="mt-4 flex h-[212px] items-center justify-center rounded-xl border border-dashed border-line bg-canvas/50 px-4 text-center text-xs text-muted dark:border-[#426f4f] dark:bg-[#214e3d] dark:text-[#acb9a4]">
+    <div v-else class="mt-4 flex h-[212px] items-center justify-center rounded-xl border border-dashed border-line bg-canvas/50 px-4 text-center text-xs text-muted dark:border-[#83343e] dark:bg-[#51171d] dark:text-[#d8bfc2]">
       Belum ada riwayat insiden untuk 24 jam terakhir.
     </div>
   </article>

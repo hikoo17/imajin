@@ -11,6 +11,10 @@ from uuid import uuid4
 from security_monitor.config import HostMonitorConfig, load_config
 from security_monitor.detector import DetectionEngine
 from security_monitor.events import EventParser, SecurityEvent, event_uid
+from security_monitor.mikrotik import (
+    parse_routeros_security_output,
+    routeros_security_event,
+)
 from security_monitor.monitor import VpsSecurityMonitor
 
 
@@ -285,6 +289,201 @@ class StructuredDetectionTests(unittest.TestCase):
 
         self.assertTrue(
             any(item.action == "opened" and item.incident.rule_id == "ssh-brute-force" for item in changes)
+        )
+
+    def test_routeros_logs_are_normalized_only_for_expected_security_evidence(self) -> None:
+        mikrotik = replace(
+            self.config.mikrotik,
+            enabled=True,
+            security_enabled=True,
+        )
+        raw = "VISTRA_SECURITY_LOGS=" + json.dumps(
+            [
+                {
+                    ".id": "*1",
+                    "time": "10:00:00",
+                    "topics": "system,error,critical",
+                    "message": (
+                        "login failure for user admin from 203.0.113.7 via winbox"
+                    ),
+                },
+                {
+                    ".id": "*2",
+                    "time": "10:00:01",
+                    "topics": "firewall,info",
+                    "message": (
+                        "VISTRA-DROP input: in:ether1 out:(unknown 0), "
+                        "connection-state:new, proto TCP (SYN), "
+                        "198.51.100.2:50000->192.0.2.1:8291, len 60"
+                    ),
+                },
+                {
+                    ".id": "*3",
+                    "time": "10:00:02",
+                    "topics": "firewall,info",
+                    "message": (
+                        "UNREVIEWED input: in:ether1, proto TCP, "
+                        "198.51.100.3:50001->192.0.2.1:22, len 60"
+                    ),
+                },
+            ],
+            separators=(",", ":"),
+        )
+
+        records = parse_routeros_security_output(
+            raw,
+            firewall_prefixes=mikrotik.firewall_log_prefixes,
+        )
+        events = [
+            routeros_security_event(record, config=mikrotik, observed_at=100.0)
+            for record in records
+        ]
+
+        self.assertEqual(len(records), 2)
+        self.assertEqual(events[0].event_type, "mikrotik_auth_failed")
+        self.assertEqual(events[0].source_ip, "203.0.113.7")
+        self.assertEqual(events[1].event_type, "mikrotik_firewall_drop")
+        self.assertEqual(events[1].destination_port, 8291)
+        self.assertEqual(events[1].target_service, "winbox")
+
+    def test_mikrotik_failures_use_a_distinct_collector_and_open_incident(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            config = replace(
+                self.config,
+                state_file=Path(directory) / "state.json",
+                cursor_dir=Path(directory) / "cursors",
+                host_monitor=HostMonitorConfig(enabled=False),
+                mikrotik=replace(
+                    self.config.mikrotik,
+                    enabled=True,
+                    security_enabled=True,
+                    security_start_at_end=False,
+                ),
+            )
+            publisher = FakePublisher()
+            monitor = VpsSecurityMonitor(config, publisher)  # type: ignore[arg-type]
+            records = [
+                {
+                    "id": f"*{index}",
+                    "time": f"10:00:0{index}",
+                    "topics": "system,error,critical",
+                    "message": (
+                        "login failure for user admin from 203.0.113.9 via winbox"
+                    ),
+                }
+                for index in range(5)
+            ]
+
+            changes = monitor.process_mikrotik_logs(records, 100.0)
+
+        self.assertTrue(
+            any(
+                item.action == "opened"
+                and item.incident.rule_id == "mikrotik-login-brute-force"
+                for item in changes
+            )
+        )
+        published = [payload for payload, _ in publisher.security]
+        self.assertTrue(published)
+        self.assertTrue(
+            all(
+                payload["collector_id"] == "mikrotik-edge-01"
+                for payload in published
+            )
+        )
+        self.assertEqual(
+            sum(payload.get("kind") == "event" for payload in published),
+            5,
+        )
+
+    def test_mikrotik_port_scan_requires_distinct_logged_drop_ports(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            config = replace(
+                self.config,
+                state_file=Path(directory) / "state.json",
+                cursor_dir=Path(directory) / "cursors",
+                host_monitor=HostMonitorConfig(enabled=False),
+                mikrotik=replace(
+                    self.config.mikrotik,
+                    enabled=True,
+                    security_enabled=True,
+                    security_start_at_end=False,
+                ),
+            )
+            monitor = VpsSecurityMonitor(config, FakePublisher())  # type: ignore[arg-type]
+            records = [
+                {
+                    "id": f"*{index}",
+                    "time": f"10:00:{index:02d}",
+                    "topics": "firewall,info",
+                    "message": (
+                        "VISTRA-DROP input: in:ether1, proto TCP (SYN), "
+                        f"198.51.100.20:{50_000 + index}->192.0.2.1:{1_000 + index}, "
+                        "len 60"
+                    ),
+                }
+                for index in range(10)
+            ]
+
+            changes = monitor.process_mikrotik_logs(records, 200.0)
+
+        opened_rules = {
+            item.incident.rule_id for item in changes if item.action == "opened"
+        }
+        self.assertIn("mikrotik-port-scan", opened_rules)
+        self.assertNotIn("mikrotik-firewall-flood", opened_rules)
+
+    def test_mikrotik_existing_logs_are_baselined_and_not_replayed(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            config = replace(
+                self.config,
+                state_file=Path(directory) / "state.json",
+                cursor_dir=Path(directory) / "cursors",
+                host_monitor=HostMonitorConfig(enabled=False),
+                mikrotik=replace(
+                    self.config.mikrotik,
+                    enabled=True,
+                    security_enabled=True,
+                    security_start_at_end=True,
+                ),
+            )
+            publisher = FakePublisher()
+            monitor = VpsSecurityMonitor(config, publisher)  # type: ignore[arg-type]
+
+            def failure(index: int) -> dict[str, str]:
+                return {
+                    "id": f"*{index}",
+                    "time": f"10:00:{index:02d}",
+                    "topics": "system,error,critical",
+                    "message": (
+                        "login failure for user admin from 203.0.113.30 via winbox"
+                    ),
+                }
+
+            existing = [failure(index) for index in range(5)]
+            self.assertEqual(monitor.process_mikrotik_logs(existing, 100.0), [])
+
+            publisher = FakePublisher()
+            monitor = VpsSecurityMonitor(config, publisher)  # type: ignore[arg-type]
+            monitor.initialize(now=101.0)
+            self.assertEqual(monitor.process_mikrotik_logs(existing, 101.0), [])
+
+            changes = monitor.process_mikrotik_logs(
+                existing + [failure(index) for index in range(5, 10)],
+                102.0,
+            )
+
+        self.assertTrue(
+            any(
+                item.action == "opened"
+                and item.incident.rule_id == "mikrotik-login-brute-force"
+                for item in changes
+            )
+        )
+        published = [payload for payload, _ in publisher.security]
+        self.assertEqual(
+            sum(payload.get("kind") == "event" for payload in published),
+            5,
         )
 
 

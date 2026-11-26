@@ -28,7 +28,11 @@
     "connect_timeout_seconds": 10,
     "history_file": "/var/lib/vistra-security-monitor/mikrotik-history.json",
     "history_limit": 60,
-    "traffic_interfaces": ["ether1"]
+    "traffic_interfaces": ["ether1"],
+    "security_enabled": true,
+    "security_poll_interval_seconds": 15,
+    "security_start_at_end": true,
+    "firewall_log_prefixes": ["VISTRA-DROP"]
   },
   "sources": [
     {
@@ -232,6 +236,58 @@
       "description": "UFW evidence shows one source attempted at least ten distinct destination ports within one minute.",
       "recommended_action": "Review the UFW evidence and exposed services. Treat the source as suspicious rather than confirmed malicious until corroborated.",
       "area": "VPS-FIREWALL"
+    },
+    {
+      "id": "mikrotik-login-brute-force",
+      "name": "MikroTik login brute force",
+      "type": "threshold",
+      "event_types": ["mikrotik_auth_failed"],
+      "enabled": true,
+      "threshold": 5,
+      "time_window_seconds": 300,
+      "cooldown_seconds": 300,
+      "severity": "high",
+      "group_by": "source_ip",
+      "incident_type": "mikrotik_login_brute_force",
+      "title": "Repeated MikroTik management login failures",
+      "description": "At least five RouterOS management login failures were observed from one source within five minutes.",
+      "recommended_action": "Verify whether the source is an authorized administrator, review RouterOS user and service exposure, and restrict management access through the approved network procedure if needed.",
+      "area": "MIKROTIK-AUTH"
+    },
+    {
+      "id": "mikrotik-port-scan",
+      "name": "MikroTik port scan",
+      "type": "distinct_threshold",
+      "event_types": ["mikrotik_firewall_drop"],
+      "enabled": true,
+      "threshold": 10,
+      "time_window_seconds": 60,
+      "cooldown_seconds": 300,
+      "severity": "medium",
+      "group_by": "source_ip",
+      "distinct_by": "destination_port",
+      "incident_type": "mikrotik_port_scan",
+      "title": "MikroTik blocked attempts across multiple ports",
+      "description": "Logged RouterOS drop evidence shows one source attempted at least ten distinct destination ports within one minute.",
+      "recommended_action": "Review the RouterOS firewall evidence and exposed services, confirm the source is not an authorized scanner, and apply a reviewed temporary block or rate limit if activity continues.",
+      "area": "MIKROTIK-FIREWALL"
+    },
+    {
+      "id": "mikrotik-firewall-flood",
+      "name": "MikroTik firewall drop flood",
+      "type": "threshold",
+      "event_types": ["mikrotik_firewall_drop"],
+      "enabled": true,
+      "threshold": 100,
+      "time_window_seconds": 60,
+      "cooldown_seconds": 300,
+      "severity": "high",
+      "group_by": "source_ip",
+      "incident_type": "mikrotik_firewall_flood",
+      "title": "High-rate traffic was dropped by MikroTik",
+      "description": "RouterOS logged at least one hundred dropped connections from one source within one minute. This may indicate a flood or aggressive probing and requires validation.",
+      "recommended_action": "Validate traffic volume and router resource usage, preserve the firewall evidence, and use an approved upstream or RouterOS rate limit only after confirming the traffic is unwanted.",
+      "area": "MIKROTIK-FIREWALL"
     },
     {
       "id": "abnormal-cpu-usage",

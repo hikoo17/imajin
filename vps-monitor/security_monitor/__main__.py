@@ -15,6 +15,7 @@ from .metrics import (
 )
 from .mikrotik import (
     MikrotikCollectionError,
+    collect_routeros_security_logs,
     collect_routeros_snapshot,
     mikrotik_metrics_snapshot,
     update_mikrotik_history,
@@ -25,7 +26,7 @@ from .monitor import VpsSecurityMonitor, install_signal_handlers
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Monitor VPS security logs and publish AWS IoT telemetry"
+        description="Monitor VPS and MikroTik security evidence and publish AWS IoT telemetry"
     )
     parser.add_argument(
         "--config",
@@ -47,6 +48,11 @@ def parse_args() -> argparse.Namespace:
         "--publish-mikrotik",
         action="store_true",
         help="Collect one read-only RouterOS sample, publish it, and exit",
+    )
+    mode.add_argument(
+        "--check-mikrotik-security",
+        action="store_true",
+        help="Validate the fixed read-only RouterOS security-log query without publishing",
     )
     parser.add_argument(
         "--dry-run",
@@ -71,9 +77,16 @@ def main() -> int:
         return 2
     if args.check_config:
         logging.getLogger(__name__).info(
-            "Configuration is valid: %d sources, %d rules",
+            "Configuration is valid: %d sources, %d parsers, %d detection rules; "
+            "MikroTik security %s",
             len(config.sources),
             len(config.rules),
+            len(config.detection_rules),
+            (
+                "enabled"
+                if config.mikrotik.enabled and config.mikrotik.security_enabled
+                else "disabled"
+            ),
         )
         return 0
 
@@ -99,6 +112,26 @@ def main() -> int:
         logging.getLogger(__name__).info(
             "Published VPS metrics snapshot with %d samples",
             len(snapshot["samples"]),
+        )
+        return 0
+
+    if args.check_mikrotik_security:
+        if not config.mikrotik.enabled or not config.mikrotik.security_enabled:
+            logging.getLogger(__name__).error(
+                "MikroTik security collection is disabled"
+            )
+            return 2
+        try:
+            records = collect_routeros_security_logs(config.mikrotik)
+        except MikrotikCollectionError as exc:
+            logging.getLogger(__name__).error(
+                "Could not validate MikroTik security collection: %s",
+                exc,
+            )
+            return 1
+        logging.getLogger(__name__).info(
+            "MikroTik security query is valid; %d currently matching records were read and nothing was published",
+            len(records),
         )
         return 0
 

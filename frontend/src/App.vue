@@ -941,7 +941,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="h-[100dvh] overflow-hidden bg-canvas text-copy dark:bg-[#17362b] dark:text-[#f2f5ea]">
+  <div class="h-[100dvh] overflow-hidden bg-canvas text-copy dark:bg-[#341419] dark:text-[#fff7f7]">
     <div v-if="authState === 'checking'" class="flex h-full items-center justify-center">
       <LoaderCircle :size="24" class="animate-spin text-brand-600" aria-label="Checking session" />
     </div>
@@ -1211,7 +1211,7 @@ onBeforeUnmount(() => {
     <Transition name="toast">
       <div
         v-if="toast"
-        class="fixed right-4 top-4 z-[60] flex max-w-[calc(100vw-2rem)] items-start gap-3 rounded-2xl border border-red-200 bg-white p-4 text-sm text-[#455a4d] shadow-soft dark:border-red-950 dark:bg-[#214e3d] dark:text-[#f2f5ea] sm:max-w-sm"
+        class="fixed right-4 top-4 z-[60] flex max-w-[calc(100vw-2rem)] items-start gap-3 rounded-2xl border border-red-200 bg-white p-4 text-sm text-[#62494d] shadow-soft dark:border-red-950 dark:bg-[#51171d] dark:text-[#fff7f7] sm:max-w-sm"
         role="alert"
       >
         <AlertCircle :size="18" class="mt-0.5 shrink-0 text-red-500" />

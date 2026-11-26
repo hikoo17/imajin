@@ -532,6 +532,7 @@ def security_event_dict(event: SecurityEvent, *, include_raw: bool) -> dict[str,
     result = {
         "id": event.id,
         "event_uid": event.event_uid,
+        "collector_id": event.collector_id,
         "incident_uid": event.incident_uid,
         "rule_id": event.rule_id,
         "event_type": event.event_type,

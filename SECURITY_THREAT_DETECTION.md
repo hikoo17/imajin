@@ -2,12 +2,13 @@
 
 ## Architecture
 
-The Ubuntu collector performs collection and deterministic detection locally;
+The Ubuntu-side collector performs host and read-only RouterOS collection plus
+deterministic detection locally;
 Hermes and FastAPI are not required for an incident to be detected or retained
 in collector state.
 
 ```text
-journald/auth.log + UFW + /proc + systemd + ss
+journald/auth.log + UFW + /proc + systemd + ss + RouterOS memory logs
                          ↓
        EventParser → DetectionEngine → Incident correlation
                          ↓
@@ -134,7 +135,7 @@ Review the detailed permissions and upgrade notes in `vps-monitor/README.md`.
 ```bash
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
-  python3-venv ca-certificates iproute2
+  python3-venv ca-certificates iproute2 openssh-client
 
 cd vps-monitor
 python3 -m venv .venv
@@ -150,7 +151,8 @@ sudo journalctl -u vistra-security-monitor -f
 
 The installer does not overwrite `/etc/vistra-security-monitor/config.json`.
 Existing installations must compare and deliberately adopt the new
-`detection_rules`, `host_monitor`, `collector_id`, and cursor settings.
+`detection_rules`, `host_monitor`, `collector_id`, cursor settings, and the
+MikroTik security fields/rules before enabling RouterOS polling.
 
 The service runs as `vistra-monitor`, without sudo or Linux capabilities. It
 uses read-only `adm`/`systemd-journal` group access. UFW configuration hash
@@ -159,17 +161,20 @@ monitoring may require a manually reviewed ACL for only `user.rules` and
 
 ## Validation completed
 
-- Backend: **57 tests passed**.
-- Ubuntu collector: **26 tests passed**.
+- Backend: **60 tests passed**.
+- VPS/MikroTik collector: **31 tests passed**.
 - Backend and collector Python compile checks passed.
 - Vue production build passed under Vite 7.3.7.
-- Collector configuration validation passed with 5 sources and 9 parsers.
+- Collector configuration validation passed with 5 host sources, 9 parsers,
+  and 11 detection rules.
 
 Tests cover SSH success/failure parsing, five-in-five-minute brute-force
 correlation, distinct-port evidence, sustained CPU, restart recovery,
-deduplication, redaction, RBAC, incident audit history, and fixed rule sync.
+RouterOS login/firewall normalization, collector isolation, deduplication,
+redaction, RBAC, MikroTik containment, incident audit history, and fixed rule
+sync.
 
-Live AWS/Ubuntu evidence was not fabricated in the local Windows test
+Live AWS/Ubuntu/RouterOS evidence was not fabricated in the local Windows test
 environment. Follow the controlled staging procedures in `vps-monitor/README.md`
 to verify journald permissions, real UFW logs, systemd transitions, MQTT
 reconnection, and browser WebSocket fallback on the target EC2 instance.
@@ -187,21 +192,30 @@ longer displayed as a separate navigation item.
   package from being mislabeled as an incident.
 - UFW file-change detection is unavailable when the exact configured files are
   unreadable; collector health reports this explicitly.
-- Port scans require UFW connection-attempt evidence with destination ports.
-  Listening-port snapshots never trigger that rule.
+- VPS port scans require UFW connection-attempt evidence with destination ports;
+  MikroTik scans require RouterOS firewall drops with an allowlisted log prefix.
+  Listening-port snapshots never trigger either rule.
 - CPU/process evidence indicates an anomaly, not malware.
 - There is no IP reputation, packet inspection, eBPF sensor, geo-IP, Telegram,
   or mandatory Hermes analysis in this phase.
 - The existing fixed MQTT backend client ID still requires one backend instance,
   unless deployments assign unique IDs and coordinate message fan-out.
 
-## Future integrations
+## MikroTik integration
+
+The long-running service now treats each enabled MikroTik as a logical read-only
+collector with its own `source_id`/`collector_id`. A fixed SSH command retrieves
+bounded RouterOS memory logs through the pinned identity already used by the
+metrics collector. Existing log records are baselined on first start and bounded
+fingerprints, correlation windows, and incidents survive restarts.
+
+The collector normalizes RouterOS management login failures and firewall drops
+whose prefix matches the reviewed `firewall_log_prefixes` allowlist. It detects
+login brute force, distinct-port scans, and high-rate drop floods, then publishes
+the same schema-v2 events, incidents, and health envelopes used by the VPS. It
+does not enable RouterOS logging, edit firewall rules, block addresses, or accept
+arbitrary commands.
 
 `SecurityAnalysisProvider` can later provide read-only Hermes explanations, and
 `SecurityNotificationSink` can support Telegram, web, or ESP32 destinations.
 Neither interface can execute remediation and neither is invoked by detection.
-
-For MikroTik, build a separate read-only RouterOS collector with a unique
-`collector_id` and publish the same versioned envelopes. Use firewall/connection
-or flow evidence for scan detection, keep RouterOS credentials server-side, and
-reuse the current MySQL, incident, audit, API, WebSocket, and UI layers.

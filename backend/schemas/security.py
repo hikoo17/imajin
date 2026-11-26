@@ -15,6 +15,7 @@ IncidentStatus = Literal["new", "investigating", "resolved", "false_positive"]
 class SecurityEventResponse(BaseModel):
     id: int
     event_uid: str
+    collector_id: str
     incident_uid: str | None
     rule_id: str | None
     event_type: str
@@ -138,7 +139,7 @@ class ThreatTrendPoint(BaseModel):
 
 class IncidentContainmentResponse(BaseModel):
     status: Literal["contained", "uncontained"]
-    method: Literal["fail2ban", "firewall"] | None = None
+    method: Literal["fail2ban", "firewall", "mikrotik_firewall"] | None = None
     observed_at: datetime | None = None
     summary: str
 

@@ -84,7 +84,21 @@ class SecurityEvent:
         evidence_metadata = {
             key: value
             for key, value in self.metadata.items()
-            if key in {"auth_method", "value", "distinct_count", "top_processes"}
+            if key
+            in {
+                "auth_method",
+                "value",
+                "distinct_count",
+                "top_processes",
+                "router_id",
+                "router_time",
+                "topics",
+                "firewall_action",
+                "log_prefix",
+                "source_port",
+                "destination_ip",
+                "input_interface",
+            }
         }
         if evidence_metadata:
             result["metadata"] = evidence_metadata

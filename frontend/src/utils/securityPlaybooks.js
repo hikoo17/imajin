@@ -39,6 +39,60 @@ export function incidentResponsePlaybook(incident) {
         detail: 'Gunakan key-only authentication, batasi sumber SSH, dan pantau percobaan lanjutan sebelum menutup insiden.',
       },
     ],
+    mikrotik_login_brute_force: [
+      {
+        title: 'Verifikasi sumber administrator',
+        detail: `Pastikan ${incident.source_ip || 'IP sumber'} bukan alamat pengelolaan tepercaya atau pengujian resmi.`,
+      },
+      {
+        title: 'Tinjau akun dan layanan RouterOS',
+        detail: 'Periksa user yang ditargetkan, layanan Winbox/SSH/API yang aktif, serta login berhasil pada waktu yang sama.',
+      },
+      {
+        title: 'Batasi jalur manajemen',
+        detail: 'Batasi layanan pengelolaan ke subnet atau VPN administrator melalui prosedur RouterOS yang disetujui.',
+      },
+      {
+        title: 'Rotasi akses bila perlu',
+        detail: 'Jika ada login yang tidak sah, cabut sesi terkait dan rotasi credential dari perangkat yang bersih.',
+      },
+    ],
+    mikrotik_port_scan: [
+      {
+        title: 'Validasi pola pemindaian',
+        detail: 'Pastikan sumber bukan scanner internal atau pengujian jaringan yang telah diotorisasi.',
+      },
+      {
+        title: 'Tinjau layanan yang dituju',
+        detail: 'Bandingkan port tujuan dengan IP services dan port-forward RouterOS yang memang diperlukan.',
+      },
+      {
+        title: 'Pertahankan evidence firewall',
+        detail: 'Simpan log drop, interface masuk, protokol, dan rentang waktu sebelum mengubah rules.',
+      },
+      {
+        title: 'Terapkan kontrol terukur',
+        detail: 'Gunakan address-list, rate limit, atau blokir sementara dengan TTL dan rollback setelah sumber dipastikan tidak sah.',
+      },
+    ],
+    mikrotik_firewall_flood: [
+      {
+        title: 'Validasi volume dan dampak',
+        detail: 'Periksa laju drop, connection tracking, CPU, dan interface untuk memastikan router benar-benar tertekan.',
+      },
+      {
+        title: 'Simpan sampel evidence',
+        detail: 'Catat sumber, protokol, port tujuan, interface masuk, dan waktu puncak sebelum containment.',
+      },
+      {
+        title: 'Koordinasikan mitigasi',
+        detail: 'Jika traffic tidak sah, gunakan rate limit atau mitigasi upstream yang disetujui agar router tidak menjadi bottleneck.',
+      },
+      {
+        title: 'Pantau pemulihan',
+        detail: 'Pastikan drop rate dan resource router kembali stabil serta layanan pengguna tetap tersedia.',
+      },
+    ],
     suspicious_authentication: [
       {
         title: 'Konfirmasi pemilik akses',

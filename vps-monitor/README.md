@@ -1,11 +1,11 @@
-# IMAJIN Ubuntu VPS Security Collector
+# IMAJIN VPS and MikroTik Security Collector
 
 This directory contains the lightweight collector and deterministic detection
 engine used by the IMAJIN Security Threat Detection module. It is an
 extension of the existing VPS monitor, not a separate web application.
 
 ```text
-Ubuntu logs + /proc + fixed system tools
+Ubuntu logs + /proc + fixed system tools + read-only RouterOS logs
                   ↓
        vistra-security-monitor
          ├─ normalized events (non-retained)
@@ -42,6 +42,11 @@ hashes survive collector restarts.
   service previously observed as active becomes inactive.
 - **UFW configuration:** SHA-256 changes for configured readable files. Contents
   are never published. The first readable state is only a baseline.
+- **MikroTik security logs:** RouterOS management login failures and firewall
+  records whose reviewed log prefix matches `mikrotik.firewall_log_prefixes`.
+  The poller uses the same pinned, key-only read account as metrics, baselines
+  existing records on first start, and persists bounded fingerprints so records
+  are not replayed after a restart.
 
 Raw excerpts are truncated and secret-like key/value fields are redacted before
 publication. The API applies a second redaction and a shorter raw-log retention
@@ -59,6 +64,9 @@ period.
 | Firewall configuration change | Readable UFW file hash change | 1 transition |
 | sudo failures | sudo journal events grouped by username | 3 in 2 minutes |
 | Sensitive web paths | Nginx access evidence grouped by source IP | 3 in 1 minute |
+| MikroTik login brute force | RouterOS login failures grouped by source IP | 5 in 5 minutes |
+| MikroTik port scan | Logged RouterOS drops grouped by source IP and distinct destination port | 10 ports in 1 minute |
+| MikroTik firewall flood | Logged RouterOS drops grouped by source IP | 100 in 1 minute |
 
 Thresholds, windows, severity, and enablement can be synchronized from the
 admin-only dashboard. The collector accepts only a bounded `SYNC_RULES` JSON
@@ -72,7 +80,7 @@ Ubuntu 22.04/24.04 or a comparable systemd-based release is expected.
 ```bash
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
-  python3-venv ca-certificates iproute2
+  python3-venv ca-certificates iproute2 openssh-client
 ```
 
 Python dependencies remain limited to the AWS SDKs in `requirements.txt`.
@@ -142,24 +150,55 @@ The metrics command emits schema version 2. FastAPI remains compatible with
 existing schema-version-1 retained snapshots, and the collector can migrate an
 existing version-1 local history file without discarding valid samples.
 
-### Optional MikroTik metrics
+### Optional MikroTik metrics and attack detection
 
 `vistra-mikrotik-metrics.service` is a separate oneshot collector. It invokes
 OpenSSH with `BatchMode`, `IdentitiesOnly`, strict host-key checking, an explicit
 known-hosts file, and one fixed RouterOS read-command string. It does not accept
-passwords or arbitrary commands and does not modify RouterOS.
+passwords or arbitrary commands and does not modify RouterOS. RouterOS 7 is
+required for the JSON serialization used by both fixed queries.
+
+When both `mikrotik.enabled` and `mikrotik.security_enabled` are true, the
+long-running `vistra-security-monitor` also polls the bounded RouterOS memory
+log every 10–60 seconds (15 seconds by default). Login failures are available
+without firewall changes. Port-scan and flood detection require the relevant
+RouterOS drop rule to log with a reviewed prefix such as `VISTRA-DROP`; the
+collector ignores all other firewall log prefixes to avoid treating accepted
+traffic as blocked attack evidence.
 
 Keep `MIKROTIK_ENABLED=false` until a dedicated read-only RouterOS identity and
 key are ready. Then review the `mikrotik` object in `config.json`, update the AWS
-IoT policy for `monitoring/mikrotik/metrics`, and validate manually:
+IoT policy for `monitoring/mikrotik/metrics` and the existing security-alert
+topic, and validate manually:
 
 ```bash
 sudo -u vistra-monitor /opt/vistra-security-monitor/venv/bin/python \
   -m security_monitor \
   --config /etc/vistra-security-monitor/config.json \
   --publish-mikrotik
+sudo -u vistra-monitor /opt/vistra-security-monitor/venv/bin/python \
+  -m security_monitor \
+  --config /etc/vistra-security-monitor/config.json \
+  --check-mikrotik-security
 sudo systemctl enable --now vistra-mikrotik-metrics.timer
 ```
+
+Use an administrator session on RouterOS to select the existing input drop rule
+that should provide evidence and enable logging with exactly the configured
+prefix. For example, after replacing `<DROP_RULE_ID>` with a reviewed rule ID:
+
+```routeros
+/ip/firewall/filter/set <DROP_RULE_ID> log=yes log-prefix="VISTRA-DROP "
+```
+
+Do not run a broad `find`/`set` command against every firewall rule. Confirm the
+chosen rule is a drop/reject rule, monitor RouterOS log volume, and keep the
+collector account limited to `read,ssh` (no `write`, `policy`, or `sensitive`).
+Restrict that account and the RouterOS SSH service to the collector's management
+address/path rather than exposing SSH broadly.
+Restart `vistra-security-monitor` after enabling the settings. Its health entry
+uses the MikroTik `source_id`, while events use `mikrotik-auth` and
+`mikrotik-firewall` as filterable sources.
 
 Do not enable the timer if the configured RouterOS username is `admin`, the key
 or known-hosts file is missing, or the oneshot command fails.
@@ -207,7 +246,9 @@ sudo systemctl restart vistra-security-monitor
 
 Do not blindly replace local AWS topics or source paths. `--no-start` remains
 available for deployment wrappers that must install a certificate/environment
-file before enabling services.
+file before enabling services. MikroTik attack detection also requires adopting
+the three `mikrotik-*` entries under `detection_rules`; enabling only the poller
+will publish normalized events but cannot open those correlated incidents.
 
 ## Controlled validation
 
@@ -231,6 +272,15 @@ Only test systems you own and are authorized to test.
    establish a baseline, then alter that file. The collector never changes UFW.
 7. Restart the service between pre-threshold events and verify its cursor/window
    state resumes without duplicate incident creation.
+8. **MikroTik login rule:** from an authorized test address, make five rejected
+   management logins only after collector health reports
+   `baseline_established=true`, then verify a `mikrotik_login_brute_force`
+   incident under the router collector ID. Do not test against an account that
+   may lock out a production administrator.
+9. **MikroTik firewall rules:** only on an owned staging router, send traffic to
+   ten blocked ports covered by the reviewed `VISTRA-DROP` rule. Confirm the
+   normalized events are `mikrotik_firewall_drop` and no accepted traffic is
+   classified as a drop.
 
 The collector is detection-only: it does not block IPs, kill processes, modify
 firewall rules, restart services, or execute Hermes actions.

@@ -8,12 +8,12 @@ Browser (Vue, Windows)
 FastAPI (Windows, 127.0.0.1:8000)
         ├── HTTPX → SSH tunnel → Hermes API Server (EC2)
         ├── Boto3 → AWS IoT command topic
-        └── AWS IoT Device SDK v2 ← device status + security alert + VPS metrics
+        └── AWS IoT Device SDK v2 ← device status + security alerts + VPS/MikroTik metrics
 
 VPS security monitor (systemd)
         ├── journald / application logs
         ├── 5-minute VPS metrics timer → retained recovery snapshot
-        ├── optional 1-minute read-only MikroTik SSH collector
+        ├── optional read-only MikroTik metrics + security-log collectors
         ├── 5-minute isolated application-cache cleanup timer
         └── AWS IoT → command + detailed alert + metrics topics
 ```
@@ -373,10 +373,11 @@ For optional mTLS mode, attach this AWS IoT policy to the dedicated backend cert
 
 Attach and activate that certificate in AWS IoT Core. Certificate policy permissions and IAM permissions are separate.
 
-### Automatic VPS security monitor
+### Automatic VPS and MikroTik security monitor
 
 `vps-monitor/` contains the systemd service that detects configurable security
-events from journald and application log files. It publishes the generic
+events from journald, application log files, and an optional read-only RouterOS
+log poller. It publishes the generic
 `activity + area` command for Arduino and a detailed event to
 `monitoring/security/alert` for the dashboard. Its companion timers publish the
 bounded VPS performance history and clear only the isolated IMAJIN cache. See
@@ -397,8 +398,11 @@ The current collector uses versioned security telemetry and additionally:
   UFW configuration hash changes;
 - publishes bounded process/network/service health snapshots;
 - persists cursors, detection windows, incidents, and baselines across restarts;
+- uses a distinct MikroTik collector identity to correlate RouterOS login brute
+  force, distinct-port scans, and high-rate logged firewall drops;
 - accepts only fixed-schema rule settings from the authenticated admin API; and
-- never blocks an address, changes UFW, kills a process, or restarts a service.
+- never blocks an address, changes UFW/RouterOS, kills a process, or restarts a
+  service.
 
 FastAPI validates and persists the events in MySQL independently of Hermes. The
 tables are `security_events`, `security_incidents`, `detection_rules`,
@@ -833,7 +837,7 @@ cd backend
 venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Run the standalone VPS monitor tests:
+Run the standalone VPS/MikroTik collector tests:
 
 ```powershell
 cd vps-monitor
@@ -845,7 +849,8 @@ python -m security_monitor --config config.example.json --dry-run --publish-metr
 Security backend tests are included in the normal backend suite. They cover
 RBAC, MQTT deduplication, retention-safe redaction, incident audit history, and
 fixed-schema rule synchronization. Collector tests cover SSH parsing,
-five-minute windows, distinct-port evidence, sustained CPU, and restart state.
+five-minute windows, VPS and RouterOS distinct-port evidence, MikroTik collector
+isolation, sustained CPU, and restart state.
 
 ## Troubleshooting
 
@@ -959,20 +964,27 @@ The app first prefers `id-ID`, then another Indonesian voice, then Malay, then t
 
 ## MikroTik collector activation
 
-The collector code and systemd units are installed with `vps-monitor/`, but the
-timer is not enabled automatically. Activation requires all of the following:
+The collector code and systemd units are installed with `vps-monitor/`, but
+MikroTik collection is not enabled automatically. Activation requires all of
+the following:
 
 1. A dedicated RouterOS account limited to read-only SSH; never use `admin`.
 2. A dedicated private key readable only by `vistra-monitor` and a pinned
    `known_hosts` file under `/etc/vistra-security-monitor/`.
-3. Reviewed `mikrotik` settings in the collector `config.json` and
-   `MIKROTIK_ENABLED=true` in its environment file.
-4. Publish/subscribe authorization for `monitoring/mikrotik/metrics` on the
-   collector and backend identities.
-5. A successful manual oneshot run before enabling
-   `vistra-mikrotik-metrics.timer`.
+3. Reviewed `mikrotik` settings in the collector `config.json`, including
+   `security_enabled`, polling interval, and the exact firewall log-prefix
+   allowlist; set `MIKROTIK_ENABLED=true` in its environment file.
+4. Collector publish authorization for `monitoring/mikrotik/metrics` and the
+   existing `monitoring/security/alert` topic, plus backend subscriptions to
+   both.
+5. Successful manual `--publish-mikrotik` and
+   `--check-mikrotik-security` runs before enabling the timer/restarting the
+   long-running monitor.
+6. For scan/flood detection, one specifically reviewed RouterOS input drop rule
+   with logging enabled and a prefix matching `VISTRA-DROP` (or the configured
+   allowlist). Login-failure detection does not require firewall logging.
 
-This phase collects resource, interface, traffic, connection/device count, and
-service inventory. RouterOS security-log correlation and automatic remediation
-are intentionally not enabled. No RouterOS configuration is changed by the
-collector.
+The timer collects resource, interface, traffic, connection/device count, and
+service inventory. The long-running security service separately baselines and
+correlates bounded RouterOS memory logs. No RouterOS configuration is changed by
+the collector, and automatic remediation remains disabled.

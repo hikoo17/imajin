@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import re
@@ -113,6 +114,10 @@ class MikrotikConfig:
     history_file: Path = Path("/var/lib/vistra-security-monitor/mikrotik-history.json")
     history_limit: int = 60
     traffic_interfaces: tuple[str, ...] = ("ether1",)
+    security_enabled: bool = False
+    security_poll_interval_seconds: int = 15
+    security_start_at_end: bool = True
+    firewall_log_prefixes: tuple[str, ...] = ("VISTRA-DROP",)
 
 
 @dataclass(frozen=True, slots=True)
@@ -337,14 +342,24 @@ def _mikrotik_config(raw: object) -> MikrotikConfig:
         "mikrotik.host",
         maximum=253,
     )
-    if not re.fullmatch(r"[A-Za-z0-9.-]+", host):
-        raise ConfigError("mikrotik.host must be a hostname or IP address")
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        if not re.fullmatch(
+            r"[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?",
+            host,
+        ):
+            raise ConfigError("mikrotik.host must be a hostname or IP address")
     username = _text(
         os.getenv("MIKROTIK_USERNAME", str(raw.get("username", "vistra-monitor"))),
         "mikrotik.username",
         maximum=64,
         identifier=True,
     )
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9._-]*", username):
+        raise ConfigError("mikrotik.username contains unsupported SSH characters")
+    if enabled and username.casefold() == "admin":
+        raise ConfigError("mikrotik.username must use a dedicated non-admin account")
 
     def integer_setting(environment: str, key: str, default: int, maximum: int) -> int:
         value: object = os.getenv(environment, str(raw.get(key, default)))
@@ -397,6 +412,38 @@ def _mikrotik_config(raw: object) -> MikrotikConfig:
     )
     if len(set(traffic_interfaces)) != len(traffic_interfaces):
         raise ConfigError("mikrotik.traffic_interfaces must be unique")
+
+    raw_security_enabled = raw.get("security_enabled", False)
+    if not isinstance(raw_security_enabled, bool):
+        raise ConfigError("mikrotik.security_enabled must be true or false")
+    security_enabled = _environment_boolean(
+        "MIKROTIK_SECURITY_ENABLED", raw_security_enabled
+    )
+    raw_start_at_end = raw.get("security_start_at_end", True)
+    if not isinstance(raw_start_at_end, bool):
+        raise ConfigError("mikrotik.security_start_at_end must be true or false")
+    raw_firewall_prefixes = raw.get("firewall_log_prefixes", ["VISTRA-DROP"])
+    if not isinstance(raw_firewall_prefixes, list) or len(raw_firewall_prefixes) > 16:
+        raise ConfigError("mikrotik.firewall_log_prefixes must be a bounded array")
+    firewall_log_prefixes = tuple(
+        _text(
+            value,
+            f"mikrotik.firewall_log_prefixes[{index}]",
+            maximum=64,
+        )
+        for index, value in enumerate(raw_firewall_prefixes)
+    )
+    if any(
+        not re.fullmatch(r"[A-Za-z0-9_.:-]+", value)
+        for value in firewall_log_prefixes
+    ):
+        raise ConfigError(
+            "mikrotik.firewall_log_prefixes may contain only letters, numbers, . _ : and -"
+        )
+    if len({value.casefold() for value in firewall_log_prefixes}) != len(
+        firewall_log_prefixes
+    ):
+        raise ConfigError("mikrotik.firewall_log_prefixes must be unique")
     if enabled:
         for name, path in (
             ("private_key_path", private_key_path),
@@ -404,6 +451,17 @@ def _mikrotik_config(raw: object) -> MikrotikConfig:
         ):
             if not path.is_file():
                 raise ConfigError(f"mikrotik.{name} does not exist or is not a file")
+
+    security_poll_interval = integer_setting(
+        "MIKROTIK_SECURITY_POLL_INTERVAL",
+        "security_poll_interval_seconds",
+        15,
+        60,
+    )
+    if security_poll_interval < 10:
+        raise ConfigError(
+            "mikrotik.security_poll_interval_seconds must be between 10 and 60"
+        )
 
     return MikrotikConfig(
         enabled=enabled,
@@ -419,6 +477,10 @@ def _mikrotik_config(raw: object) -> MikrotikConfig:
         history_file=history_file,
         history_limit=history_limit,
         traffic_interfaces=traffic_interfaces,
+        security_enabled=security_enabled,
+        security_poll_interval_seconds=security_poll_interval,
+        security_start_at_end=raw_start_at_end,
+        firewall_log_prefixes=firewall_log_prefixes,
     )
 
 
@@ -885,6 +947,16 @@ def load_config(path: str | Path) -> MonitorConfig:
         "cursor_dir",
     )
 
+    mikrotik = _mikrotik_config(raw.get("mikrotik"))
+    if (
+        mikrotik.enabled
+        and mikrotik.security_enabled
+        and mikrotik.source_id == collector_id
+    ):
+        raise ConfigError(
+            "mikrotik.source_id must differ from collector_id when security collection is enabled"
+        )
+
     return MonitorConfig(
         aws=aws,
         sources=sources,
@@ -898,5 +970,5 @@ def load_config(path: str | Path) -> MonitorConfig:
         cursor_dir=cursor_dir,
         detection_rules=detection_rules,
         host_monitor=_host_monitor_config(raw.get("host_monitor")),
-        mikrotik=_mikrotik_config(raw.get("mikrotik")),
+        mikrotik=mikrotik,
     )

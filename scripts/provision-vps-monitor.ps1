@@ -459,7 +459,7 @@ PY
 fi
 sudo apt-get update -qq
 sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-  python3-venv ca-certificates iproute2
+  python3-venv ca-certificates iproute2 openssh-client
 
 mkdir -p "${STAGE}/source"
 tar -xzf "${STAGE}/vps-monitor.tar.gz" -C "${STAGE}/source"

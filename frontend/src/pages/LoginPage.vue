@@ -23,12 +23,12 @@ function submit() {
 
 <template>
   <main
-    class="relative flex min-h-[100dvh] items-center justify-center overflow-y-auto bg-[#17362b] bg-cover bg-center bg-no-repeat px-4 py-10 text-copy dark:text-[#f2f5ea]"
+    class="relative flex min-h-[100dvh] items-center justify-center overflow-y-auto bg-copy bg-cover bg-center bg-no-repeat px-4 py-10 text-copy dark:text-[#fff7f7]"
     :style="{ backgroundImage: `url(${imajinBackground})` }"
   >
     <button
       type="button"
-      class="absolute right-5 top-5 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-white text-muted shadow-sm transition hover:bg-brand-50 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:border-[#356845] dark:bg-[#1d4436] dark:text-[#b0bda8]"
+      class="absolute right-5 top-5 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-white text-muted shadow-sm transition hover:bg-brand-50 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:border-[#6f2932] dark:bg-[#431218] dark:text-[#dfc7ca]"
       :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'"
       @click="$emit('toggle-theme')"
     >
@@ -41,9 +41,9 @@ function submit() {
         <img
           src="/imajin-logo.png"
           :alt="`${appName} logo`"
-          class="mx-auto block h-auto w-52 max-w-full object-contain drop-shadow-[0_8px_18px_rgba(23,54,43,0.18)]"
+          class="mx-auto block h-auto w-52 max-w-full object-contain drop-shadow-[0_8px_18px_rgba(52,20,25,0.18)]"
         />
-        <h1 class="mt-5 text-xl font-semibold tracking-[-0.02em] text-[#17362b]">Good to see you again!</h1>
+        <h1 class="mt-5 text-xl font-semibold tracking-[-0.02em] text-copy">Good to see you again!</h1>
         <p class="mt-2 text-sm text-[#6b7280]">Please enter your details.</p>
       </div>
 
@@ -57,7 +57,7 @@ function submit() {
             autocomplete="username"
             required
             maxlength="64"
-            class="mt-2 h-11 w-full rounded-xl border border-[#d1d5db] bg-[#f9fafb] px-3.5 text-sm text-[#17362b] outline-none transition placeholder:text-[#9ca3af] focus:border-[#2e7d5b] focus:bg-white focus:ring-4 focus:ring-[#2e7d5b]/10"
+            class="mt-2 h-11 w-full rounded-xl border border-[#d1d5db] bg-[#f9fafb] px-3.5 text-sm text-copy outline-none transition placeholder:text-[#9ca3af] focus:border-brand-600 focus:bg-white focus:ring-4 focus:ring-brand-600/10"
             placeholder="Your username"
           />
         </div>
@@ -72,12 +72,12 @@ function submit() {
               autocomplete="current-password"
               required
               maxlength="128"
-              class="h-11 w-full rounded-xl border border-[#d1d5db] bg-[#f9fafb] px-3.5 pr-11 text-sm text-[#17362b] outline-none transition placeholder:text-[#9ca3af] focus:border-[#2e7d5b] focus:bg-white focus:ring-4 focus:ring-[#2e7d5b]/10"
+              class="h-11 w-full rounded-xl border border-[#d1d5db] bg-[#f9fafb] px-3.5 pr-11 text-sm text-copy outline-none transition placeholder:text-[#9ca3af] focus:border-brand-600 focus:bg-white focus:ring-4 focus:ring-brand-600/10"
               placeholder="••••••••"
             />
             <button
               type="button"
-              class="absolute right-1.5 top-1.5 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#6b7280] transition hover:bg-[#f3f4f6] hover:text-[#17362b]"
+              class="absolute right-1.5 top-1.5 inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#6b7280] transition hover:bg-[#f3f4f6] hover:text-copy"
               :aria-label="showPassword ? 'Hide password' : 'Show password'"
               @click="showPassword = !showPassword"
             >
@@ -94,7 +94,7 @@ function submit() {
         <button
           type="submit"
           :disabled="loading"
-          class="mt-5 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#2e7d5b] text-sm font-semibold text-white shadow-lift transition hover:bg-[#25694c] focus:outline-none focus:ring-2 focus:ring-[#2e7d5b]/35 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-100"
+          class="mt-5 inline-flex h-11 w-full items-center justify-center rounded-xl bg-brand-600 text-sm font-semibold text-white shadow-lift transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/35 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-100"
         >
           {{ loading ? 'Signing in...' : 'Sign in' }}
         </button>
@@ -102,7 +102,7 @@ function submit() {
         <div class="mt-6 border-t border-[#e5e7eb]" aria-hidden="true" />
         <p class="mt-5 text-center text-xs text-[#6b7280]">
           Having trouble signing in?
-          <span class="font-semibold text-[#2e7d5b]">Contact administrator.</span>
+          <span class="font-semibold text-brand-600">Contact administrator.</span>
         </p>
       </form>
     </section>

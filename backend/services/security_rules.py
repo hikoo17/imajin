@@ -46,6 +46,64 @@ DEFAULT_SECURITY_RULES: tuple[dict, ...] = (
         },
     },
     {
+        "id": "mikrotik-login-brute-force",
+        "rule_name": "MikroTik login brute force",
+        "rule_type": "threshold",
+        "description": "Repeated RouterOS management login failures from one source address.",
+        "enabled": True,
+        "threshold": 5,
+        "time_window_seconds": 300,
+        "sustained_seconds": None,
+        "severity": "high",
+        "recommended_action": (
+            "Verify whether the source is an authorized administrator, review RouterOS "
+            "management exposure, and restrict access through the approved network procedure."
+        ),
+        "rule_config": {
+            "event_types": ["mikrotik_auth_failed"],
+            "group_by": "source_ip",
+        },
+    },
+    {
+        "id": "mikrotik-port-scan",
+        "rule_name": "MikroTik port scan",
+        "rule_type": "distinct_threshold",
+        "description": "One source reaches multiple distinct ports in logged RouterOS drop evidence.",
+        "enabled": True,
+        "threshold": 10,
+        "time_window_seconds": 60,
+        "sustained_seconds": None,
+        "severity": "medium",
+        "recommended_action": (
+            "Review the RouterOS firewall evidence and exposed services, confirm the source "
+            "is not an authorized scanner, and apply a reviewed temporary control if needed."
+        ),
+        "rule_config": {
+            "event_types": ["mikrotik_firewall_drop"],
+            "group_by": "source_ip",
+            "distinct_by": "destination_port",
+        },
+    },
+    {
+        "id": "mikrotik-firewall-flood",
+        "rule_name": "MikroTik firewall drop flood",
+        "rule_type": "threshold",
+        "description": "RouterOS logs a high rate of dropped connections from one source.",
+        "enabled": True,
+        "threshold": 100,
+        "time_window_seconds": 60,
+        "sustained_seconds": None,
+        "severity": "high",
+        "recommended_action": (
+            "Validate traffic volume and router resource usage, preserve the firewall evidence, "
+            "and use approved rate limiting only after confirming the traffic is unwanted."
+        ),
+        "rule_config": {
+            "event_types": ["mikrotik_firewall_drop"],
+            "group_by": "source_ip",
+        },
+    },
+    {
         "id": "abnormal-cpu-usage",
         "rule_name": "Sustained abnormal CPU usage",
         "rule_type": "sustained_threshold",

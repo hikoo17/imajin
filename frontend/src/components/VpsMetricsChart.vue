@@ -20,36 +20,36 @@ const options = [
     label: 'CPU',
     fixedMax: 100,
     unit: 'percent',
-    series: [{ key: 'cpu_percent', label: 'CPU', color: '#567f38' }],
+    series: [{ key: 'cpu_percent', label: 'CPU', color: '#9e2a35' }],
   },
   {
     key: 'memory',
     label: 'RAM',
     fixedMax: 100,
     unit: 'percent',
-    series: [{ key: 'memory_percent', label: 'RAM', color: '#719e48' }],
+    series: [{ key: 'memory_percent', label: 'RAM', color: '#ba3b48' }],
   },
   {
     key: 'swap',
     label: 'Swap',
     fixedMax: 100,
     unit: 'percent',
-    series: [{ key: 'swap_percent', label: 'Swap', color: '#B7791F' }],
+    series: [{ key: 'swap_percent', label: 'Swap', color: '#d0a900' }],
   },
   {
     key: 'disk',
     label: 'Disk',
     fixedMax: 100,
     unit: 'percent',
-    series: [{ key: 'disk_percent', label: 'Disk', color: '#86aa50' }],
+    series: [{ key: 'disk_percent', label: 'Disk', color: '#d96875' }],
   },
   {
     key: 'disk-io',
     label: 'Disk I/O',
     unit: 'rate',
     series: [
-      { key: 'disk_read_bytes_per_second', label: 'Read', color: '#567f38' },
-      { key: 'disk_write_bytes_per_second', label: 'Write', color: '#B7791F' },
+      { key: 'disk_read_bytes_per_second', label: 'Read', color: '#9e2a35' },
+      { key: 'disk_write_bytes_per_second', label: 'Write', color: '#d0a900' },
     ],
   },
   {
@@ -57,9 +57,9 @@ const options = [
     label: 'Load',
     unit: 'load',
     series: [
-      { key: 'load_1', label: '1 menit', color: '#567f38' },
-      { key: 'load_5', label: '5 menit', color: '#86aa50', dash: '7 4' },
-      { key: 'load_15', label: '15 menit', color: '#a0b19c', dash: '3 4' },
+      { key: 'load_1', label: '1 menit', color: '#9e2a35' },
+      { key: 'load_5', label: '5 menit', color: '#d96875', dash: '7 4' },
+      { key: 'load_15', label: '15 menit', color: '#c0a9ad', dash: '3 4' },
     ],
   },
   {
@@ -67,8 +67,8 @@ const options = [
     label: 'Network',
     unit: 'rate',
     series: [
-      { key: 'network_rx_bytes_per_second', label: 'Masuk', color: '#567f38' },
-      { key: 'network_tx_bytes_per_second', label: 'Keluar', color: '#a6bd79' },
+      { key: 'network_rx_bytes_per_second', label: 'Masuk', color: '#9e2a35' },
+      { key: 'network_tx_bytes_per_second', label: 'Keluar', color: '#e6bd00' },
     ],
   },
 ]
@@ -256,9 +256,9 @@ const timeLabels = computed(() => {
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h3 class="text-sm font-semibold">Riwayat {{ periodLabel }}</h3>
-        <p class="mt-1 text-xs text-muted dark:text-[#acb9a4]">{{ cleanSamples.length }} titik data · {{ intervalLabel }}</p>
+        <p class="mt-1 text-xs text-muted dark:text-[#d8bfc2]">{{ cleanSamples.length }} titik data · {{ intervalLabel }}</p>
       </div>
-      <div class="flex flex-wrap gap-1 rounded-xl bg-canvas p-1 dark:bg-[#265b47]" role="tablist" aria-label="Pilih metrik VPS">
+      <div class="flex flex-wrap gap-1 rounded-xl bg-canvas p-1 dark:bg-[#5b1921]" role="tablist" aria-label="Pilih metrik VPS">
         <button
           v-for="option in options"
           :key="option.key"
@@ -267,8 +267,8 @@ const timeLabels = computed(() => {
           :aria-selected="selectedKey === option.key"
           class="rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition"
           :class="selectedKey === option.key
-            ? 'bg-white text-brand-700 shadow-sm dark:bg-[#356748] dark:text-[#c6dd94]'
-            : 'text-muted hover:text-copy dark:text-[#acb9a4] dark:hover:text-white'"
+            ? 'bg-white text-brand-700 shadow-sm dark:bg-[#6c2831] dark:text-[#f8cbd0]'
+            : 'text-muted hover:text-copy dark:text-[#d8bfc2] dark:hover:text-white'"
           @click="selectedKey = option.key"
         >
           {{ option.label }}
@@ -278,7 +278,7 @@ const timeLabels = computed(() => {
 
     <div v-if="hasData" class="mt-5">
       <div class="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-[11px]">
-        <span v-for="series in renderedSeries" :key="series.key" class="inline-flex items-center gap-1.5 text-[#708071] dark:text-[#adbaa5]">
+        <span v-for="series in renderedSeries" :key="series.key" class="inline-flex items-center gap-1.5 text-[#88777a] dark:text-[#dcc3c6]">
           <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: series.color }" />
           {{ series.label }}
           <strong class="font-semibold text-copy dark:text-white">
@@ -296,14 +296,14 @@ const timeLabels = computed(() => {
               :y1="line.y"
               :y2="line.y"
               stroke="currentColor"
-              class="text-[#eef2e9] dark:text-[#356648]"
+              class="text-[#f8eef0] dark:text-[#6a2730]"
               stroke-width="1"
             />
             <text
               :x="margin.left - 9"
               :y="line.y + 4"
               text-anchor="end"
-              class="fill-[#a5b19d] text-[10px]"
+              class="fill-[#c2adb0] text-[10px]"
             >
               {{ formatValue(line.value) }}
             </text>
@@ -351,7 +351,7 @@ const timeLabels = computed(() => {
               :y1="margin.top"
               :y2="margin.top + plotHeight"
               stroke="currentColor"
-              class="text-[#b1bdaa] dark:text-[#667c68]"
+              class="text-[#dec7ca] dark:text-[#92777c]"
               stroke-width="1"
               stroke-dasharray="4 4"
               vector-effect="non-scaling-stroke"
@@ -374,13 +374,13 @@ const timeLabels = computed(() => {
               :width="tooltipGeometry.width"
               :height="tooltipGeometry.height"
               rx="9"
-              class="fill-white stroke-[#dce5d5] dark:fill-[#17362b] dark:stroke-[#35473e]"
+              class="fill-white stroke-[#e9dadd] dark:fill-[#341419] dark:stroke-[#5b3439]"
               stroke-width="1"
             />
             <text
               :x="tooltipGeometry.x + 10"
               :y="tooltipGeometry.y + 17"
-              class="fill-[#687568] text-[9px] font-medium dark:fill-[#bcc7b7]"
+              class="fill-[#7e6e71] text-[9px] font-medium dark:fill-[#e8d2d5]"
             >
               {{ formatTime(hoveredPoint.timestamp) }}
             </text>
@@ -389,7 +389,7 @@ const timeLabels = computed(() => {
               :x2="tooltipGeometry.x + tooltipGeometry.width - 9"
               :y1="tooltipGeometry.y + 27"
               :y2="tooltipGeometry.y + 27"
-              class="stroke-[#e7ece0] dark:stroke-[#426f4f]"
+              class="stroke-[#f2e6e8] dark:stroke-[#83343e]"
               stroke-width="1"
             />
             <g
@@ -405,7 +405,7 @@ const timeLabels = computed(() => {
               <text
                 :x="tooltipGeometry.x + 21"
                 :y="tooltipGeometry.y + 45 + index * 18"
-                class="fill-[#687568] text-[9px] dark:fill-[#bcc7b7]"
+                class="fill-[#7e6e71] text-[9px] dark:fill-[#e8d2d5]"
               >
                 {{ value.label }}
               </text>
@@ -413,7 +413,7 @@ const timeLabels = computed(() => {
                 :x="tooltipGeometry.x + tooltipGeometry.width - 10"
                 :y="tooltipGeometry.y + 45 + index * 18"
                 text-anchor="end"
-                class="fill-[#2a604b] text-[10px] font-semibold dark:fill-white"
+                class="fill-[#631c25] text-[10px] font-semibold dark:fill-white"
               >
                 {{ formatValue(value.value) }}
               </text>
@@ -426,7 +426,7 @@ const timeLabels = computed(() => {
             :x="label.x"
             :y="height - 10"
             text-anchor="middle"
-            class="fill-[#a5b19d] text-[10px]"
+            class="fill-[#c2adb0] text-[10px]"
           >
             {{ label.label }}
           </text>
@@ -434,10 +434,10 @@ const timeLabels = computed(() => {
       </div>
     </div>
 
-    <div v-else class="mt-5 flex min-h-52 items-center justify-center rounded-xl border border-dashed border-[#dce5d5] bg-canvas px-6 text-center dark:border-[#3d6c4d] dark:bg-[#173b2f]">
+    <div v-else class="mt-5 flex min-h-52 items-center justify-center rounded-xl border border-dashed border-[#e9dadd] bg-canvas px-6 text-center dark:border-[#7b3039] dark:bg-[#3a0f14]">
       <div>
-        <p class="text-sm font-medium text-copy dark:text-[#dee7d7]">{{ loading ? 'Memuat riwayat VPS...' : 'Belum ada data performa VPS' }}</p>
-        <p class="mt-1 text-xs leading-5 text-muted dark:text-[#acb9a4]">
+        <p class="text-sm font-medium text-copy dark:text-[#f7eaec]">{{ loading ? 'Memuat riwayat VPS...' : 'Belum ada data performa VPS' }}</p>
+        <p class="mt-1 text-xs leading-5 text-muted dark:text-[#d8bfc2]">
           {{ loading ? 'Mengambil data terverifikasi dari backend.' : 'Sampel akan muncul setelah timer metrik VPS berhasil mengirim data.' }}
         </p>
       </div>

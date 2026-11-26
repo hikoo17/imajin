@@ -14,17 +14,17 @@ const margin = { top: 18, right: 20, bottom: 38, left: 54 }
 const plotWidth = width - margin.left - margin.right
 const plotHeight = height - margin.top - margin.bottom
 const options = [
-  { key: 'cpu', label: 'CPU', fixedMax: 100, unit: 'percent', series: [{ key: 'cpu_percent', label: 'CPU', color: '#567f38' }] },
-  { key: 'memory', label: 'Memory', fixedMax: 100, unit: 'percent', series: [{ key: 'memory_percent', label: 'Memory', color: '#719e48' }] },
-  { key: 'storage', label: 'Storage', fixedMax: 100, unit: 'percent', series: [{ key: 'storage_percent', label: 'Storage', color: '#86aa50' }] },
-  { key: 'temperature', label: 'Temperature', unit: 'temperature', series: [{ key: 'temperature_celsius', label: 'Temperature', color: '#B7791F' }] },
+  { key: 'cpu', label: 'CPU', fixedMax: 100, unit: 'percent', series: [{ key: 'cpu_percent', label: 'CPU', color: '#9e2a35' }] },
+  { key: 'memory', label: 'Memory', fixedMax: 100, unit: 'percent', series: [{ key: 'memory_percent', label: 'Memory', color: '#ba3b48' }] },
+  { key: 'storage', label: 'Storage', fixedMax: 100, unit: 'percent', series: [{ key: 'storage_percent', label: 'Storage', color: '#d96875' }] },
+  { key: 'temperature', label: 'Temperature', unit: 'temperature', series: [{ key: 'temperature_celsius', label: 'Temperature', color: '#d0a900' }] },
   {
     key: 'network',
     label: 'Traffic',
     unit: 'rate',
     series: [
-      { key: 'network_rx_bytes_per_second', label: 'RX', color: '#567f38' },
-      { key: 'network_tx_bytes_per_second', label: 'TX', color: '#a6bd79' },
+      { key: 'network_rx_bytes_per_second', label: 'RX', color: '#9e2a35' },
+      { key: 'network_tx_bytes_per_second', label: 'TX', color: '#e6bd00' },
     ],
   },
   {
@@ -32,8 +32,8 @@ const options = [
     label: 'Activity',
     unit: 'count',
     series: [
-      { key: 'active_connections', label: 'Connections', color: '#567f38' },
-      { key: 'connected_devices', label: 'Devices', color: '#B7791F' },
+      { key: 'active_connections', label: 'Connections', color: '#9e2a35' },
+      { key: 'connected_devices', label: 'Devices', color: '#d0a900' },
     ],
   },
 ]
@@ -134,25 +134,25 @@ const intervalLabel = computed(() => {
 <template>
   <div class="dashboard-card p-4 sm:p-5">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div><h3 class="text-sm font-semibold">Riwayat {{ periodLabel }}</h3><p class="mt-1 text-xs text-muted dark:text-[#acb9a4]">{{ cleanSamples.length }} titik · bucket {{ intervalLabel }}</p></div>
-      <div class="flex flex-wrap gap-1 rounded-xl bg-canvas p-1 dark:bg-[#265b47]" role="tablist" aria-label="Pilih metrik MikroTik">
-        <button v-for="option in options" :key="option.key" type="button" role="tab" :aria-selected="selectedKey === option.key" class="rounded-lg px-2.5 py-1.5 text-[10px] font-medium transition" :class="selectedKey === option.key ? 'bg-white text-brand-700 shadow-sm dark:bg-[#356748] dark:text-[#c6dd94]' : 'text-muted hover:text-copy dark:text-[#acb9a4] dark:hover:text-white'" @click="selectedKey = option.key">{{ option.label }}</button>
+      <div><h3 class="text-sm font-semibold">Riwayat {{ periodLabel }}</h3><p class="mt-1 text-xs text-muted dark:text-[#d8bfc2]">{{ cleanSamples.length }} titik · bucket {{ intervalLabel }}</p></div>
+      <div class="flex flex-wrap gap-1 rounded-xl bg-canvas p-1 dark:bg-[#5b1921]" role="tablist" aria-label="Pilih metrik MikroTik">
+        <button v-for="option in options" :key="option.key" type="button" role="tab" :aria-selected="selectedKey === option.key" class="rounded-lg px-2.5 py-1.5 text-[10px] font-medium transition" :class="selectedKey === option.key ? 'bg-white text-brand-700 shadow-sm dark:bg-[#6c2831] dark:text-[#f8cbd0]' : 'text-muted hover:text-copy dark:text-[#d8bfc2] dark:hover:text-white'" @click="selectedKey = option.key">{{ option.label }}</button>
       </div>
     </div>
 
     <div v-if="cleanSamples.length" class="mt-5">
       <div class="mb-3 flex flex-wrap gap-4 text-[11px]">
-        <span v-for="series in lines" :key="series.key" class="inline-flex items-center gap-1.5 text-muted dark:text-[#adbaa5]"><span class="h-2 w-2 rounded-full" :style="{ backgroundColor: series.color }" />{{ series.label }} <strong class="text-copy dark:text-white">{{ formatValue(series.latest?.value) }}</strong></span>
+        <span v-for="series in lines" :key="series.key" class="inline-flex items-center gap-1.5 text-muted dark:text-[#dcc3c6]"><span class="h-2 w-2 rounded-full" :style="{ backgroundColor: series.color }" />{{ series.label }} <strong class="text-copy dark:text-white">{{ formatValue(series.latest?.value) }}</strong></span>
       </div>
       <div class="overflow-x-auto" role="img" :aria-label="`Chart ${selected.label} MikroTik selama ${periodLabel}`">
         <svg class="h-auto min-w-[620px] w-full" :viewBox="`0 0 ${width} ${height}`" aria-hidden="true">
-          <g v-for="line in grid" :key="line.y"><line :x1="margin.left" :x2="width - margin.right" :y1="line.y" :y2="line.y" stroke="currentColor" class="text-[#eef2e9] dark:text-[#356648]" /><text :x="margin.left - 9" :y="line.y + 4" text-anchor="end" class="fill-[#a5b19d] text-[10px]">{{ formatValue(line.value) }}</text></g>
+          <g v-for="line in grid" :key="line.y"><line :x1="margin.left" :x2="width - margin.right" :y1="line.y" :y2="line.y" stroke="currentColor" class="text-[#f8eef0] dark:text-[#6a2730]" /><text :x="margin.left - 9" :y="line.y + 4" text-anchor="end" class="fill-[#c2adb0] text-[10px]">{{ formatValue(line.value) }}</text></g>
           <path v-for="series in lines" :key="series.key" :d="series.path" fill="none" :stroke="series.color" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
           <circle v-for="series in lines.filter((item) => item.latest)" :key="`${series.key}-latest`" :cx="series.latest.x" :cy="series.latest.y" r="3.5" :fill="series.color" stroke="white" stroke-width="1.5" />
-          <text v-for="label in labels" :key="label.x" :x="label.x" :y="height - 10" text-anchor="middle" class="fill-[#a5b19d] text-[10px]">{{ label.label }}</text>
+          <text v-for="label in labels" :key="label.x" :x="label.x" :y="height - 10" text-anchor="middle" class="fill-[#c2adb0] text-[10px]">{{ label.label }}</text>
         </svg>
       </div>
     </div>
-    <div v-else class="mt-5 flex min-h-52 items-center justify-center rounded-xl border border-dashed border-line bg-canvas px-6 text-center dark:border-[#3d6c4d] dark:bg-[#173b2f]"><div><p class="text-sm font-medium">{{ loading ? 'Memuat riwayat MikroTik...' : 'Belum ada data MikroTik' }}</p><p class="mt-1 text-xs text-muted dark:text-[#acb9a4]">{{ loading ? 'Mengambil data tervalidasi dari backend.' : 'Aktifkan collector read-only setelah akun khusus tersedia.' }}</p></div></div>
+    <div v-else class="mt-5 flex min-h-52 items-center justify-center rounded-xl border border-dashed border-line bg-canvas px-6 text-center dark:border-[#7b3039] dark:bg-[#3a0f14]"><div><p class="text-sm font-medium">{{ loading ? 'Memuat riwayat MikroTik...' : 'Belum ada data MikroTik' }}</p><p class="mt-1 text-xs text-muted dark:text-[#d8bfc2]">{{ loading ? 'Mengambil data tervalidasi dari backend.' : 'Aktifkan collector read-only setelah akun khusus tersedia.' }}</p></div></div>
   </div>
 </template>

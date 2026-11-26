@@ -33,8 +33,10 @@ from security_monitor.metrics import (
 from security_monitor.service import SecurityMonitor
 from security_monitor.publisher import AwsIotPublisher
 from security_monitor.mikrotik import (
+    ROUTEROS_SECURITY_COMMAND,
     ROUTEROS_SNAPSHOT_COMMAND,
     collect_routeros_snapshot,
+    collect_routeros_security_logs,
     mikrotik_metrics_snapshot,
     parse_routeros_duration,
     parse_routeros_snapshot,
@@ -220,6 +222,9 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(config.aws.metrics_topic, "monitoring/vps/metrics")
         self.assertEqual(config.metrics_history_limit, 288)
         self.assertEqual(config.metrics_source_id, "vps")
+        self.assertTrue(config.mikrotik.security_enabled)
+        self.assertEqual(config.mikrotik.security_poll_interval_seconds, 15)
+        self.assertEqual(config.mikrotik.firewall_log_prefixes, ("VISTRA-DROP",))
 
     def test_mtls_configuration_requires_and_loads_all_certificate_paths(self) -> None:
         path = Path(__file__).resolve().parents[1] / "config.example.json"
@@ -508,6 +513,40 @@ class MikrotikMetricsTests(unittest.TestCase):
         self.assertIn(f"UserKnownHostsFile={known_hosts}", captured["command"])
         self.assertFalse(captured["kwargs"]["shell"])
         self.assertEqual(sample["active_connections"], 7)
+
+    def test_security_log_collection_uses_a_separate_fixed_command(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            key = root / "id_ed25519"
+            known_hosts = root / "known_hosts"
+            key.write_text("private", encoding="utf-8")
+            known_hosts.write_text("host key", encoding="utf-8")
+            config = MikrotikConfig(
+                enabled=True,
+                security_enabled=True,
+                source_id="mikrotik-test",
+                host="10.11.200.2",
+                username="vistra-monitor",
+                private_key_path=key,
+                known_hosts_path=known_hosts,
+            )
+            captured = {}
+
+            def runner(command, **kwargs):
+                captured["command"] = command
+                captured["kwargs"] = kwargs
+                return SimpleNamespace(
+                    returncode=0,
+                    stdout="VISTRA_SECURITY_LOGS=[]",
+                    stderr="",
+                )
+
+            records = collect_routeros_security_logs(config, runner=runner)
+
+        self.assertEqual(records, [])
+        self.assertEqual(captured["command"][-1], ROUTEROS_SECURITY_COMMAND)
+        self.assertIn("StrictHostKeyChecking=yes", captured["command"])
+        self.assertFalse(captured["kwargs"]["shell"])
 
     def test_history_and_payload_are_bounded(self) -> None:
         sample, device, interfaces, services = parse_routeros_snapshot(

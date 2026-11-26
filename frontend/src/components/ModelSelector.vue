@@ -103,16 +103,16 @@ function handleSelection(event) {
 
 <template>
   <div
-    class="ml-2 flex min-w-0 items-center rounded-xl border border-line bg-canvas/70 p-1 dark:border-[#426f4f] dark:bg-[#214e3d]"
+    class="ml-2 flex min-w-0 items-center rounded-xl border border-line bg-canvas/70 p-1 dark:border-[#83343e] dark:bg-[#51171d]"
     :title="error || `Model: ${selectedLabel}`"
   >
-    <Cpu :size="15" class="ml-1 hidden shrink-0 text-brand-700 dark:text-[#b3cb76] sm:block" />
+    <Cpu :size="15" class="ml-1 hidden shrink-0 text-brand-700 dark:text-accent-300 sm:block" />
     <label class="sr-only" for="hermes-model-selector">Hermes model</label>
     <select
       id="hermes-model-selector"
       :value="selectedKey"
       :disabled="disabled || loading"
-      class="h-8 w-28 min-w-0 truncate bg-transparent px-2 text-[11px] font-medium text-copy outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:text-[#f2f5ea] sm:w-56"
+      class="h-8 w-28 min-w-0 truncate bg-transparent px-2 text-[11px] font-medium text-copy outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:text-[#fff7f7] sm:w-56"
       @change="handleSelection"
     >
       <option value="">{{ defaultLabel }}</option>
@@ -139,7 +139,7 @@ function handleSelection(event) {
     <button
       type="button"
       :disabled="disabled || loading"
-      class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-white hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-[#295f4b] dark:hover:text-[#c9de98] sm:inline-flex"
+      class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-white hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-[#611b24] dark:hover:text-[#fbd1d5] sm:inline-flex"
       aria-label="Refresh Hermes models"
       title="Refresh models from Hermes"
       @click="emit('refresh')"

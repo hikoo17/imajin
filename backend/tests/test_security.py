@@ -345,6 +345,56 @@ class SecurityApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(guidance.status_code, 409)
         self.assertEqual(hermes.messages, [])
 
+    async def test_mikrotik_incident_and_firewall_containment_are_visible(self) -> None:
+        observed_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        async with security_client() as (client, _):
+            app.state.security_ingestion.ingest(
+                {
+                    **event_payload(),
+                    "event_uid": "event-mikrotik-drop-test-1",
+                    "collector_id": "mikrotik-edge-01",
+                    "incident_uid": "incident-mikrotik-scan-test-1",
+                    "rule_id": "mikrotik-port-scan",
+                    "event_type": "mikrotik_firewall_drop",
+                    "source": "mikrotik-firewall",
+                    "destination_port": 8291,
+                    "target_service": "winbox",
+                    "description": "MikroTik firewall dropped an inbound connection",
+                    "observed_at": observed_at,
+                }
+            )
+            app.state.security_ingestion.ingest(
+                {
+                    **incident_payload(),
+                    "collector_id": "mikrotik-edge-01",
+                    "incident_uid": "incident-mikrotik-scan-test-1",
+                    "rule_id": "mikrotik-port-scan",
+                    "incident_type": "mikrotik_port_scan",
+                    "title": "MikroTik blocked attempts across multiple ports",
+                    "target_service": "winbox",
+                    "destination_port": 8291,
+                    "first_detected": observed_at,
+                    "last_detected": observed_at,
+                    "observed_at": observed_at,
+                }
+            )
+            logs = await client.get(
+                "/api/security/logs", params={"source": "mikrotik-firewall"}
+            )
+            overview = await client.get("/api/security/overview")
+            rules = await client.get("/api/security/rules")
+
+        self.assertEqual(logs.status_code, 200)
+        self.assertEqual(logs.json()["items"][0]["collector_id"], "mikrotik-edge-01")
+        self.assertEqual(
+            overview.json()["priority_containment"]["method"],
+            "mikrotik_firewall",
+        )
+        self.assertIn(
+            "mikrotik-port-scan",
+            {rule["id"] for rule in rules.json()},
+        )
+
     async def test_rule_update_publishes_only_fixed_schema_snapshot(self) -> None:
         async with security_client() as (client, iot):
             response = await client.patch(

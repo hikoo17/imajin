@@ -216,12 +216,12 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
 </script>
 
 <template>
-  <div class="flex h-[100dvh] overflow-hidden bg-canvas text-copy dark:bg-[#17362b] dark:text-[#f2f5ea]">
+  <div class="flex h-[100dvh] overflow-hidden bg-canvas text-copy dark:bg-[#341419] dark:text-[#fff7f7]">
     <Transition name="fade">
       <button
         v-if="mobileSidebarOpen"
         type="button"
-        class="fixed inset-0 z-40 bg-[#1a4033]/35 backdrop-blur-[1px] lg:hidden"
+        class="fixed inset-0 z-40 bg-[#3d1015]/35 backdrop-blur-[1px] lg:hidden"
         aria-label="Tutup navigasi"
         @click="$emit('close-sidebar')"
       />
@@ -253,16 +253,16 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
     />
 
     <main class="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
-      <header class="sticky top-0 z-20 flex h-[68px] items-center border-b border-line bg-white/95 px-3 backdrop-blur-xl dark:border-[#315f45] dark:bg-[#16382c]/95 sm:px-6 lg:px-8">
+      <header class="sticky top-0 z-20 flex h-[68px] items-center border-b border-line bg-white/95 px-3 backdrop-blur-xl dark:border-[#64252d] dark:bg-[#2b0b0f]/95 sm:px-6 lg:px-8">
         <MobileBrandMark :app-name="appName" class="mr-auto" @open-sidebar="$emit('open-sidebar')" />
         <div class="hidden min-w-0 flex-1 lg:block">
-          <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-[#b3cb76]">Infrastructure</p>
+          <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-accent-300">Infrastructure</p>
           <h1 class="mt-0.5 text-sm font-semibold">VPS Monitoring</h1>
         </div>
         <AccountMenu :user="currentUser" @manage-users="$emit('open-users')" @logout="$emit('logout')" />
         <button
           type="button"
-          class="ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-brand-50 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:text-[#adb9a4] dark:hover:bg-brand-600/10 dark:hover:text-[#c9de98]"
+          class="ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-brand-50 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:text-[#dac1c4] dark:hover:bg-brand-600/10 dark:hover:text-[#fbd1d5]"
           :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'"
           @click="$emit('toggle-theme')"
         >
@@ -274,9 +274,9 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
       <div class="mx-auto w-full max-w-7xl px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-5 sm:px-7 lg:px-8 lg:pb-10 lg:pt-6">
         <section class="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-700 dark:text-[#b3cb76]">Server operations</p>
+            <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-700 dark:text-accent-300">Server operations</p>
             <h2 class="mt-1 text-xl font-semibold tracking-[-0.025em]">{{ host.hostname || 'VPS belum teridentifikasi' }}</h2>
-            <p class="mt-1 text-xs text-muted dark:text-[#acb9a4]">
+            <p class="mt-1 text-xs text-muted dark:text-[#d8bfc2]">
               {{ host.ip_address || 'IP belum tersedia' }} · terakhir diterima {{ formatDate(overview?.last_seen_at) }}
             </p>
           </div>
@@ -284,9 +284,9 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
             <span
               class="inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-[11px] font-semibold"
               :class="{
-                'border-brand-100 bg-brand-50 text-brand-700 dark:border-brand-600/20 dark:bg-brand-600/10 dark:text-[#c1d78a]': availability.tone === 'green',
+                'border-brand-100 bg-brand-50 text-brand-700 dark:border-brand-600/20 dark:bg-brand-600/10 dark:text-brand-200': availability.tone === 'green',
                 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300': availability.tone === 'amber',
-                'border-line bg-white text-muted dark:border-[#426f4f] dark:bg-[#1d4436] dark:text-[#b0bda8]': availability.tone === 'zinc',
+                'border-line bg-white text-muted dark:border-[#83343e] dark:bg-[#431218] dark:text-[#dfc7ca]': availability.tone === 'zinc',
               }"
             >
               <component :is="availability.icon" :size="14" />{{ availability.label }}
@@ -294,7 +294,7 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
             <button
               type="button"
               :disabled="overviewLoading || historyLoading"
-              class="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-white px-3 text-[11px] font-semibold text-muted transition hover:bg-brand-50 hover:text-brand-700 disabled:opacity-50 dark:border-[#426f4f] dark:bg-[#1d4436] dark:text-[#b0bda8]"
+              class="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-white px-3 text-[11px] font-semibold text-muted transition hover:bg-brand-50 hover:text-brand-700 disabled:opacity-50 dark:border-[#83343e] dark:bg-[#431218] dark:text-[#dfc7ca]"
               @click="refresh"
             >
               <RefreshCw :size="13" :class="overviewLoading || historyLoading ? 'animate-spin' : ''" /> Refresh
@@ -312,15 +312,15 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
           <article class="dashboard-card p-4 sm:p-5">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted dark:text-[#acb9a4]">Host profile</p>
+                <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted dark:text-[#d8bfc2]">Host profile</p>
                 <p class="mt-1 text-sm font-semibold">{{ host.os_name || 'OS belum tersedia' }} {{ host.os_version || '' }}</p>
               </div>
               <Server :size="19" class="text-brand-600" />
             </div>
             <dl class="mt-4 grid gap-3 text-xs sm:grid-cols-3">
-              <div><dt class="text-muted dark:text-[#acb9a4]">Kernel</dt><dd class="mt-1 truncate font-medium" :title="host.kernel_version">{{ host.kernel_version || '—' }}</dd></div>
-              <div><dt class="text-muted dark:text-[#acb9a4]">Arsitektur</dt><dd class="mt-1 font-medium">{{ host.architecture || '—' }}</dd></div>
-              <div><dt class="text-muted dark:text-[#acb9a4]">Source ID</dt><dd class="mt-1 font-mono font-medium">{{ overview?.source_id || '—' }}</dd></div>
+              <div><dt class="text-muted dark:text-[#d8bfc2]">Kernel</dt><dd class="mt-1 truncate font-medium" :title="host.kernel_version">{{ host.kernel_version || '—' }}</dd></div>
+              <div><dt class="text-muted dark:text-[#d8bfc2]">Arsitektur</dt><dd class="mt-1 font-medium">{{ host.architecture || '—' }}</dd></div>
+              <div><dt class="text-muted dark:text-[#d8bfc2]">Source ID</dt><dd class="mt-1 font-mono font-medium">{{ overview?.source_id || '—' }}</dd></div>
             </dl>
           </article>
 
@@ -330,7 +330,7 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
               'border-brand-100 bg-brand-50 dark:border-brand-600/20 dark:bg-brand-600/10': health.status === 'healthy',
               'border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/25': health.status === 'degraded',
               'border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/25': health.status === 'critical',
-              'border-line bg-white dark:border-[#356845] dark:bg-[#1d4436]': health.status === 'unknown',
+              'border-line bg-white dark:border-[#6f2932] dark:bg-[#431218]': health.status === 'unknown',
             }"
           >
             <div class="flex items-start justify-between gap-3">
@@ -352,24 +352,24 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
         <section class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label="Metrik VPS terbaru">
           <article v-for="metric in metricCards" :key="metric.key" class="dashboard-card p-3.5">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted dark:text-[#acb9a4]">{{ metric.label }}</span>
-              <component :is="metric.icon" :size="15" class="text-brand-600 dark:text-[#c1d78a]" />
+              <span class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted dark:text-[#d8bfc2]">{{ metric.label }}</span>
+              <component :is="metric.icon" :size="15" class="text-brand-600 dark:text-brand-200" />
             </div>
             <p class="mt-2 text-xl font-semibold tracking-[-0.025em]">{{ metric.value }}</p>
-            <p class="mt-1 truncate text-[10px] text-muted dark:text-[#acb9a4]" :title="metric.detail">{{ metric.detail }}</p>
+            <p class="mt-1 truncate text-[10px] text-muted dark:text-[#d8bfc2]" :title="metric.detail">{{ metric.detail }}</p>
           </article>
         </section>
 
         <section class="mt-4">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <div><h3 class="text-sm font-semibold">Resource analytics</h3><p class="mt-0.5 text-[10px] text-muted dark:text-[#acb9a4]">Nilai hanya berasal dari sampel collector yang tervalidasi.</p></div>
-            <div class="flex rounded-xl border border-line bg-white p-1 dark:border-[#426f4f] dark:bg-[#1d4436]" aria-label="Rentang waktu">
+            <div><h3 class="text-sm font-semibold">Resource analytics</h3><p class="mt-0.5 text-[10px] text-muted dark:text-[#d8bfc2]">Nilai hanya berasal dari sampel collector yang tervalidasi.</p></div>
+            <div class="flex rounded-xl border border-line bg-white p-1 dark:border-[#83343e] dark:bg-[#431218]" aria-label="Rentang waktu">
               <button
                 v-for="item in periods"
                 :key="item.value"
                 type="button"
                 class="rounded-lg px-2.5 py-1.5 text-[10px] font-semibold transition sm:px-3"
-                :class="period === item.value ? 'bg-brand-600 text-white shadow-sm' : 'text-muted hover:text-copy dark:text-[#acb9a4] dark:hover:text-white'"
+                :class="period === item.value ? 'bg-brand-600 text-white shadow-sm' : 'text-muted hover:text-copy dark:text-[#d8bfc2] dark:hover:text-white'"
                 @click="period = item.value"
               >{{ item.short }}</button>
             </div>
@@ -385,9 +385,9 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
         <section v-if="latest?.cpu_per_core_percent?.length" class="dashboard-card mt-4 p-4 sm:p-5">
           <div class="flex items-center gap-2"><Cpu :size="16" class="text-brand-600" /><h3 class="text-sm font-semibold">Utilisasi per core</h3></div>
           <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div v-for="(value, index) in latest.cpu_per_core_percent" :key="index" class="rounded-xl border border-line p-3 dark:border-[#396a4a]">
-              <div class="flex justify-between text-[11px]"><span class="text-muted dark:text-[#acb9a4]">Core {{ index }}</span><strong>{{ formatPercent(value) }}</strong></div>
-              <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-[#eef3e9] dark:bg-[#356648]"><span class="block h-full rounded-full bg-brand-600" :style="{ width: `${Math.min(100, Number(value) || 0)}%` }" /></div>
+            <div v-for="(value, index) in latest.cpu_per_core_percent" :key="index" class="rounded-xl border border-line p-3 dark:border-[#752c35]">
+              <div class="flex justify-between text-[11px]"><span class="text-muted dark:text-[#d8bfc2]">Core {{ index }}</span><strong>{{ formatPercent(value) }}</strong></div>
+              <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-[#f9eff1] dark:bg-[#6a2730]"><span class="block h-full rounded-full bg-brand-600" :style="{ width: `${Math.min(100, Number(value) || 0)}%` }" /></div>
             </div>
           </div>
         </section>
@@ -397,23 +397,23 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
             <div class="flex items-center gap-2"><HardDrive :size="16" class="text-brand-600" /><h3 class="text-sm font-semibold">Filesystems</h3></div>
             <div v-if="overview?.filesystems?.length" class="mt-4 overflow-x-auto">
               <table class="w-full min-w-[520px] text-left text-xs">
-                <thead class="text-[10px] uppercase tracking-[0.1em] text-muted dark:text-[#acb9a4]"><tr><th class="pb-2 font-semibold">Mount</th><th class="pb-2 font-semibold">Type</th><th class="pb-2 font-semibold">Used</th><th class="pb-2 text-right font-semibold">Usage</th></tr></thead>
-                <tbody class="divide-y divide-line dark:divide-[#356845]"><tr v-for="filesystem in overview.filesystems" :key="filesystem.mountpoint"><td class="py-3 font-mono font-medium">{{ filesystem.mountpoint }}</td><td class="py-3 text-muted">{{ filesystem.filesystem_type }}</td><td class="py-3 text-muted">{{ formatBytes(filesystem.used_bytes) }} / {{ formatBytes(filesystem.total_bytes) }}</td><td class="py-3 text-right font-semibold">{{ formatPercent(filesystem.percent) }}</td></tr></tbody>
+                <thead class="text-[10px] uppercase tracking-[0.1em] text-muted dark:text-[#d8bfc2]"><tr><th class="pb-2 font-semibold">Mount</th><th class="pb-2 font-semibold">Type</th><th class="pb-2 font-semibold">Used</th><th class="pb-2 text-right font-semibold">Usage</th></tr></thead>
+                <tbody class="divide-y divide-line dark:divide-[#6f2932]"><tr v-for="filesystem in overview.filesystems" :key="filesystem.mountpoint"><td class="py-3 font-mono font-medium">{{ filesystem.mountpoint }}</td><td class="py-3 text-muted">{{ filesystem.filesystem_type }}</td><td class="py-3 text-muted">{{ formatBytes(filesystem.used_bytes) }} / {{ formatBytes(filesystem.total_bytes) }}</td><td class="py-3 text-right font-semibold">{{ formatPercent(filesystem.percent) }}</td></tr></tbody>
               </table>
             </div>
-            <p v-else class="mt-4 rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted dark:border-[#426f4f] dark:text-[#acb9a4]">Detail filesystem belum dikirim collector.</p>
+            <p v-else class="mt-4 rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted dark:border-[#83343e] dark:text-[#d8bfc2]">Detail filesystem belum dikirim collector.</p>
           </article>
 
           <article class="dashboard-card p-4 sm:p-5">
             <div class="flex items-center gap-2"><Activity :size="16" class="text-brand-600" /><h3 class="text-sm font-semibold">Network interfaces</h3></div>
             <div v-if="overview?.network_interfaces?.length" class="mt-4 space-y-2">
-              <div v-for="networkInterface in overview.network_interfaces" :key="networkInterface.name" class="flex items-center gap-3 rounded-xl border border-line p-3 dark:border-[#396a4a]">
+              <div v-for="networkInterface in overview.network_interfaces" :key="networkInterface.name" class="flex items-center gap-3 rounded-xl border border-line p-3 dark:border-[#752c35]">
                 <span class="h-2 w-2 rounded-full" :class="networkInterface.status === 'up' ? 'bg-brand-600' : 'bg-amber-500'" />
-                <div class="min-w-0 flex-1"><p class="text-xs font-semibold">{{ networkInterface.name }}</p><p class="mt-0.5 truncate font-mono text-[9px] text-muted dark:text-[#acb9a4]">{{ networkInterface.mac_address || 'MAC tidak tersedia' }} · MTU {{ networkInterface.mtu || '—' }}</p></div>
-                <div class="text-right text-[10px] text-muted dark:text-[#acb9a4]"><p>RX {{ formatBytes(networkInterface.rx_bytes) }}</p><p>TX {{ formatBytes(networkInterface.tx_bytes) }}</p></div>
+                <div class="min-w-0 flex-1"><p class="text-xs font-semibold">{{ networkInterface.name }}</p><p class="mt-0.5 truncate font-mono text-[9px] text-muted dark:text-[#d8bfc2]">{{ networkInterface.mac_address || 'MAC tidak tersedia' }} · MTU {{ networkInterface.mtu || '—' }}</p></div>
+                <div class="text-right text-[10px] text-muted dark:text-[#d8bfc2]"><p>RX {{ formatBytes(networkInterface.rx_bytes) }}</p><p>TX {{ formatBytes(networkInterface.tx_bytes) }}</p></div>
               </div>
             </div>
-            <p v-else class="mt-4 rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted dark:border-[#426f4f] dark:text-[#acb9a4]">Detail interface belum dikirim collector.</p>
+            <p v-else class="mt-4 rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted dark:border-[#83343e] dark:text-[#d8bfc2]">Detail interface belum dikirim collector.</p>
           </article>
         </section>
       </div>
