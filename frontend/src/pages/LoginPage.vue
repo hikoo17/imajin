@@ -142,7 +142,7 @@ watch(() => props.error, (error) => {
 .login-page {
   --login-top: 5rem;
   --login-bottom: 2rem;
-  --login-theme-inset: 1.25rem;
+  --login-theme-inset: 1.5rem;
   --login-padding-top: max(var(--login-top), env(safe-area-inset-top));
   --login-padding-bottom: max(var(--login-bottom), env(safe-area-inset-bottom));
   padding-block: var(--login-padding-top) var(--login-padding-bottom);
@@ -151,7 +151,7 @@ watch(() => props.error, (error) => {
 
 .login-theme {
   top: max(var(--login-theme-inset), env(safe-area-inset-top));
-  right: max(var(--login-theme-inset), env(safe-area-inset-right));
+  right: max(1rem, var(--login-theme-inset), env(safe-area-inset-right));
 }
 
 @media (min-width: 40rem) {
@@ -172,7 +172,7 @@ watch(() => props.error, (error) => {
   .login-page {
     --login-top: 0.375rem;
     --login-bottom: 0.375rem;
-    --login-theme-inset: 0.375rem;
+    --login-theme-inset: clamp(0.625rem, 2.8dvh, 1rem);
   }
 }
 
@@ -246,7 +246,7 @@ watch(() => props.error, (error) => {
 
 @media (max-width: 34rem) and (max-height: 20rem) {
   .login-page {
-    --login-top: calc(max(var(--login-theme-inset), env(safe-area-inset-top)) + 2.375rem);
+    --login-top: calc(max(var(--login-theme-inset), env(safe-area-inset-top)) + 2.25rem);
   }
 
   .login-theme {
