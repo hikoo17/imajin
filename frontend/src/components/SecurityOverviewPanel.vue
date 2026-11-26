@@ -241,7 +241,7 @@ function openQuickAction(action) {
     <section class="grid gap-4 lg:grid-cols-2" aria-label="Security status and summary">
       <article class="monitoring-card p-4 sm:p-5">
         <div class="min-w-0">
-          <p class="text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-600 dark:text-slate-400">Current posture</p>
+          <p class="text-[10px] font-semibold uppercase tracking-[0.15em] text-muted">Current posture</p>
           <h3 class="mt-1 text-sm font-semibold tracking-[-0.01em] sm:text-[15px]">Security Status &amp; Telemetry Collector</h3>
         </div>
         <div class="mt-3 flex items-start gap-3 rounded-xl border px-3 py-2.5" :class="statusSurface[statusMeta.tone]" role="status">
@@ -252,13 +252,13 @@ function openQuickAction(action) {
           </div>
         </div>
 
-        <div class="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
+        <div class="mt-4 border-t border-line pt-4">
           <div v-if="primaryCollector" class="flex items-center gap-3">
             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border" :class="statusSurface.neutral">
               <Radio :size="18" />
             </span>
             <div class="min-w-0 flex-1">
-              <p class="text-[9px] font-semibold uppercase tracking-[0.13em] text-slate-600 dark:text-slate-400">Telemetry collector</p>
+              <p class="text-[9px] font-semibold uppercase tracking-[0.13em] text-muted">Telemetry collector</p>
               <p class="mt-1 truncate font-mono text-xs font-semibold" :title="primaryCollector.collector_id">{{ primaryCollector.collector_id }}</p>
             </div>
             <span class="inline-flex shrink-0 items-center gap-1.5 text-[10px] font-semibold" :class="statusText[primaryCollectorStatus.tone]">
@@ -276,7 +276,7 @@ function openQuickAction(action) {
               {{ collector.collector_id }} · {{ collectorStatus(collector).label }}
             </span>
           </div>
-          <div v-if="!primaryCollector" class="flex min-h-10 items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+          <div v-if="!primaryCollector" class="flex min-h-10 items-center gap-2 text-xs text-muted">
             <LoaderCircle v-if="loading" :size="16" class="animate-spin" />
             <CircleDot v-else :size="15" />
             {{ loading ? 'Memuat collector...' : 'Data collector belum tersedia' }}
@@ -284,7 +284,7 @@ function openQuickAction(action) {
 
           <div class="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
             <div>
-              <p class="text-[9px] font-medium text-slate-600 dark:text-slate-400">Log sources</p>
+              <p class="text-[9px] font-medium text-muted">Log sources</p>
               <div v-if="primaryCollector?.online && primaryCollector.sources?.length" class="mt-2 flex flex-wrap gap-1.5">
                 <span
                   v-for="source in primaryCollector.sources"
@@ -296,12 +296,12 @@ function openQuickAction(action) {
                   {{ formatSource(source.id) }} · {{ source.running ? 'Aktif' : 'Tidak aktif' }}
                 </span>
               </div>
-              <p v-else class="mt-2 text-[10px] text-slate-600 dark:text-slate-400">Tidak ada data sumber log terbaru.</p>
+              <p v-else class="mt-2 text-[10px] text-muted">Tidak ada data sumber log terbaru.</p>
             </div>
             <div class="sm:text-right">
-              <p class="text-[9px] font-medium text-slate-600 dark:text-slate-400">Last activity</p>
+              <p class="text-[9px] font-medium text-muted">Last activity</p>
               <p class="mt-1 font-mono text-[10px] font-semibold">{{ formatTime(collectorLastActivity) }}</p>
-              <p class="mt-1 inline-flex items-center gap-1 text-[8px] text-slate-600 dark:text-slate-400">
+              <p class="mt-1 inline-flex items-center gap-1 text-[8px] text-muted">
                 <CircleDot :size="9" /> {{ socketState === 'connected' ? 'Live feed' : 'REST fallback' }}
               </p>
             </div>
@@ -311,12 +311,12 @@ function openQuickAction(action) {
 
       <article class="monitoring-card p-4 sm:p-5">
         <div>
-          <p class="text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-600 dark:text-slate-400">Summary metrics</p>
+          <p class="text-[10px] font-semibold uppercase tracking-[0.15em] text-muted">Summary metrics</p>
           <h3 class="mt-1 text-sm font-semibold tracking-[-0.01em] sm:text-[15px]">Ringkasan Insiden</h3>
-          <p class="mt-1 text-[11px] text-slate-600 dark:text-slate-400">{{ dataUnconfirmed ? 'Status terkini belum terkonfirmasi. Angka yang tersedia berasal dari catatan terakhir.' : 'Kondisi insiden aktif berdasarkan bukti containment.' }}</p>
+          <p class="mt-1 text-[11px] text-muted">{{ dataUnconfirmed ? 'Status terkini belum terkonfirmasi. Angka yang tersedia berasal dari catatan terakhir.' : 'Kondisi insiden aktif berdasarkan bukti containment.' }}</p>
         </div>
 
-        <dl class="mt-5 grid divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <dl class="mt-5 grid divide-y divide-line overflow-hidden rounded-xl border border-line bg-inset/50 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           <div v-for="metric in summaryMetrics" :key="metric.label" class="min-w-0 px-4 py-4 sm:px-3 sm:py-5">
             <div class="flex items-center gap-2">
               <span
@@ -324,7 +324,7 @@ function openQuickAction(action) {
                 :class="statusDot[metric.tone]"
                 aria-hidden="true"
               />
-              <dt class="text-[9px] font-semibold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-400">{{ metric.label }}</dt>
+              <dt class="text-[9px] font-semibold uppercase tracking-[0.08em] text-muted">{{ metric.label }}</dt>
             </div>
             <dd class="mt-3 flex flex-wrap items-end gap-2">
               <span class="text-[30px] font-semibold leading-none tracking-[-0.045em]" :class="metric.tone !== 'neutral' ? statusText[metric.tone] : ''">{{ metric.value }}</span>
@@ -336,7 +336,7 @@ function openQuickAction(action) {
 
     <section class="monitoring-card overflow-hidden" aria-label="Insiden prioritas">
       <template v-if="priorityIncident">
-        <header class="border-b border-slate-200 px-4 py-4 dark:border-slate-800 sm:px-5">
+        <header class="border-b border-line px-4 py-4 sm:px-5">
           <div class="flex flex-wrap items-center gap-2">
             <span
               class="inline-flex h-7 items-center rounded-full border px-2.5 text-[9px] font-bold uppercase tracking-[0.08em]"
@@ -347,34 +347,34 @@ function openQuickAction(action) {
             <span class="inline-flex h-7 items-center rounded-full border px-2.5 text-[9px] font-bold uppercase tracking-[0.08em]" :class="statusSurface.neutral">
               Severity: {{ priorityIncident.severity }}
             </span>
-            <span v-if="additionalRelatedIncidents" class="text-[9px] font-medium text-slate-600 dark:text-slate-400">+{{ additionalRelatedIncidents }} insiden terkait</span>
+            <span v-if="additionalRelatedIncidents" class="text-[9px] font-medium text-muted">+{{ additionalRelatedIncidents }} insiden terkait</span>
           </div>
           <h3 class="mt-3 text-lg font-semibold leading-6 tracking-[-0.025em] sm:text-xl">{{ priorityIncident.title }}</h3>
         </header>
 
         <div class="p-4 sm:p-5">
           <dl class="grid gap-4 min-[440px]:grid-cols-2 lg:grid-cols-4">
-            <div class="min-w-0 border-l-2 border-slate-200 pl-3 dark:border-slate-700">
-              <dt class="text-[9px] font-semibold uppercase tracking-[0.11em] text-slate-600 dark:text-slate-400">Jenis Insiden</dt>
+            <div class="min-w-0 border-l-2 border-line pl-3">
+              <dt class="text-[9px] font-semibold uppercase tracking-[0.11em] text-muted">Jenis Insiden</dt>
               <dd class="mt-2 text-xs font-semibold leading-5">{{ priorityTypeLabel }}</dd>
             </div>
-            <div class="min-w-0 border-l-2 border-slate-200 pl-3 dark:border-slate-700">
-              <dt class="text-[9px] font-semibold uppercase tracking-[0.11em] text-slate-600 dark:text-slate-400">IP Sumber</dt>
+            <div class="min-w-0 border-l-2 border-line pl-3">
+              <dt class="text-[9px] font-semibold uppercase tracking-[0.11em] text-muted">IP Sumber</dt>
               <dd class="mt-1.5 truncate font-mono text-base font-semibold tracking-[-0.02em]" :title="priorityIncident.source_ip || 'Local host'">{{ priorityIncident.source_ip || 'Local host' }}</dd>
             </div>
-            <div class="min-w-0 border-l-2 border-slate-200 pl-3 dark:border-slate-700">
-              <dt class="text-[9px] font-semibold uppercase tracking-[0.11em] text-slate-600 dark:text-slate-400">Target</dt>
+            <div class="min-w-0 border-l-2 border-line pl-3">
+              <dt class="text-[9px] font-semibold uppercase tracking-[0.11em] text-muted">Target</dt>
               <dd class="mt-2 truncate text-xs font-semibold" :title="priorityTarget">{{ priorityTarget }}</dd>
-              <p v-if="priorityIncident.destination_port" class="mt-1 font-mono text-[9px] text-slate-600 dark:text-slate-400">port {{ priorityIncident.destination_port }}</p>
+              <p v-if="priorityIncident.destination_port" class="mt-1 font-mono text-[9px] text-muted">port {{ priorityIncident.destination_port }}</p>
             </div>
-            <div class="min-w-0 border-l-2 border-slate-200 pl-3 dark:border-slate-700">
-              <dt class="text-[9px] font-semibold uppercase tracking-[0.11em] text-slate-600 dark:text-slate-400">Frekuensi</dt>
+            <div class="min-w-0 border-l-2 border-line pl-3">
+              <dt class="text-[9px] font-semibold uppercase tracking-[0.11em] text-muted">Frekuensi</dt>
               <dd class="mt-2 text-xs font-semibold">{{ priorityIncident.occurrences }} kejadian</dd>
             </div>
           </dl>
 
-          <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-            <p class="inline-flex items-center gap-2 text-[10px] text-slate-600 dark:text-slate-400">
+          <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+            <p class="inline-flex items-center gap-2 text-[10px] text-muted">
               <Clock3 :size="13" /> Last detected:
               <time class="font-mono font-semibold" :datetime="priorityIncident.last_detected">{{ formatTime(priorityIncident.last_detected) }}</time>
             </p>
@@ -399,7 +399,7 @@ function openQuickAction(action) {
         </div>
       </template>
 
-      <div v-else-if="loading && !overview" class="flex min-h-40 items-center justify-center gap-2 px-5 text-xs text-slate-600 dark:text-slate-400">
+      <div v-else-if="loading && !overview" class="flex min-h-40 items-center justify-center gap-2 px-5 text-xs text-muted">
         <LoaderCircle :size="18" class="animate-spin" /> Memuat insiden prioritas...
       </div>
       <div v-else class="flex min-h-40 items-center gap-4 px-5 py-8">
@@ -409,28 +409,28 @@ function openQuickAction(action) {
         </span>
         <div>
           <p class="text-sm font-semibold">{{ statusMeta.tone === 'normal' ? 'Tidak ada insiden aktif yang perlu ditangani' : 'Belum ada informasi insiden prioritas' }}</p>
-          <p class="mt-1 text-[10px] leading-5 text-slate-600 dark:text-slate-400">Insiden prioritas akan ditampilkan saat tersedia dari collector.</p>
+          <p class="mt-1 text-[10px] leading-5 text-muted">Insiden prioritas akan ditampilkan saat tersedia dari collector.</p>
         </div>
       </div>
     </section>
 
     <section class="monitoring-card overflow-hidden" aria-labelledby="hermes-guidance-title">
-      <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-800 sm:px-5">
+      <header class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
         <div class="flex items-center gap-3">
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"><Sparkles :size="18" /></span>
+          <span class="brand-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"><Sparkles :size="18" /></span>
           <div>
-            <p class="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-600 dark:text-slate-400">Hermes</p>
+            <p class="brand-kicker text-[9px]">Hermes</p>
             <h3 id="hermes-guidance-title" class="mt-0.5 text-sm font-semibold tracking-[0.04em]">SECURITY ADVISORY</h3>
-            <p class="mt-0.5 text-[9px] text-slate-600 dark:text-slate-400">Panduan penanganan insiden</p>
+            <p class="mt-0.5 text-[9px] text-muted">Panduan penanganan insiden</p>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <span v-if="guidance" class="max-w-56 truncate rounded-lg bg-slate-100 px-2.5 py-1.5 font-mono text-[8px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300" :title="`${guidance.provider} · ${guidance.model}`">{{ guidance.provider }} · {{ guidance.model }}</span>
+          <span v-if="guidance" class="max-w-56 truncate rounded-lg bg-inset px-2.5 py-1.5 font-mono text-[8px] font-semibold text-muted" :title="`${guidance.provider} · ${guidance.model}`">{{ guidance.provider }} · {{ guidance.model }}</span>
           <button
             v-else-if="guidanceError"
             type="button"
             :disabled="guidanceLoading"
-            class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[9px] font-semibold text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500/40 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            class="monitoring-control inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[9px] font-semibold transition hover:bg-inset disabled:opacity-50"
             @click="loadGuidance"
           >
             <RefreshCw :size="12" :class="guidanceLoading ? 'animate-spin' : ''" /> Coba lagi
@@ -460,10 +460,10 @@ function openQuickAction(action) {
             </div>
 
             <div class="mt-4">
-              <p class="text-[9px] font-semibold uppercase tracking-[0.13em] text-slate-600 dark:text-slate-400">Langkah mitigasi</p>
+              <p class="text-[9px] font-semibold uppercase tracking-[0.13em] text-muted">Langkah mitigasi</p>
               <ol class="mt-2 grid gap-2 lg:grid-cols-2">
-                <li v-for="(action, index) in guidance.actions" :key="`${index}-${action}`" class="flex min-w-0 gap-3 rounded-xl border border-slate-200 p-3.5 dark:border-slate-700">
-                  <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[9px] font-bold dark:bg-slate-800">{{ index + 1 }}</span>
+                <li v-for="(action, index) in guidance.actions" :key="`${index}-${action}`" class="flex min-w-0 gap-3 rounded-xl border border-line p-3.5">
+                  <span class="brand-accent flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[9px] font-bold">{{ index + 1 }}</span>
                   <p class="min-w-0 break-words text-[10px] leading-5">{{ action }}</p>
                 </li>
               </ol>
@@ -494,8 +494,8 @@ function openQuickAction(action) {
         </div>
       </div>
 
-      <footer class="border-t border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:px-5">
-        <p class="text-[8px] leading-4 text-slate-600 dark:text-slate-400">Saran AI bersifat advisory. Verifikasi bukti, siapkan rollback, dan minta persetujuan administrator sebelum mengubah layanan atau firewall.</p>
+      <footer class="border-t border-line bg-inset px-4 py-3 sm:px-5">
+        <p class="text-[8px] leading-4 text-muted">Saran AI bersifat advisory. Verifikasi bukti, siapkan rollback, dan minta persetujuan administrator sebelum mengubah layanan atau firewall.</p>
       </footer>
     </section>
 
@@ -504,9 +504,9 @@ function openQuickAction(action) {
 
       <article class="monitoring-card p-4 sm:p-5">
         <div>
-          <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600 dark:text-slate-400">Quick actions</p>
+          <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Quick actions</p>
           <h3 class="mt-1 text-sm font-semibold">Navigasi keamanan</h3>
-          <p class="mt-1 text-[9px] leading-4 text-slate-600 dark:text-slate-400">Buka evidence dan aktivitas terkait tanpa mengubah konfigurasi VPS atau router.</p>
+          <p class="mt-1 text-[9px] leading-4 text-muted">Buka evidence dan aktivitas terkait tanpa mengubah konfigurasi VPS atau router.</p>
         </div>
 
         <nav class="mt-4 space-y-2" aria-label="Security quick actions">
@@ -514,15 +514,15 @@ function openQuickAction(action) {
             v-for="action in quickActions"
             :key="action.id"
             type="button"
-            class="group flex min-h-14 w-full items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-left transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-sky-500/40 dark:border-slate-700 dark:hover:bg-slate-800"
+            class="brand-focus group flex min-h-14 w-full items-center gap-3 rounded-xl border border-line px-3 py-2.5 text-left transition hover:bg-inset"
             @click="openQuickAction(action.id)"
           >
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"><component :is="action.icon" :size="15" /></span>
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-inset text-muted"><component :is="action.icon" :size="15" /></span>
             <span class="min-w-0 flex-1">
               <span class="block text-[10px] font-semibold">{{ action.label }}</span>
-              <span class="mt-0.5 block text-[8px] leading-4 text-slate-600 dark:text-slate-400">{{ action.description }}</span>
+              <span class="mt-0.5 block text-[8px] leading-4 text-muted">{{ action.description }}</span>
             </span>
-            <ArrowRight :size="14" class="shrink-0 text-slate-500 transition group-hover:translate-x-0.5 dark:text-slate-400" />
+            <ArrowRight :size="14" class="shrink-0 text-muted transition group-hover:translate-x-0.5" />
           </button>
         </nav>
       </article>

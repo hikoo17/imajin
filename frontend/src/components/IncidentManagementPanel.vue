@@ -326,19 +326,19 @@ defineExpose({ openIncident: openDetail })
       <div v-if="loading" class="flex min-h-48 items-center justify-center"><LoaderCircle :size="20" class="monitoring-muted animate-spin" /></div>
       <template v-else>
         <div class="grid gap-3 p-3 lg:hidden">
-          <article v-for="incident in items" :key="incident.id" class="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+          <article v-for="incident in items" :key="incident.id" class="rounded-xl border border-line p-3">
             <div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="truncate text-xs font-semibold">{{ incident.title }}</p><p class="monitoring-muted mt-1 truncate font-mono text-[9px]">{{ incident.incident_uid }}</p></div><span class="rounded-full px-2 py-1 text-[8px] font-bold uppercase" :class="statusSurface.neutral">{{ incident.severity }}</span></div>
             <div class="mt-3 grid grid-cols-2 gap-2 text-[9px]"><p><span class="monitoring-muted">Sumber</span><br>{{ incident.source_ip || incident.target_service || 'Lokal' }}</p><p><span class="monitoring-muted">Kejadian</span><br>{{ incident.occurrences }}</p><p><span class="monitoring-muted">Terdeteksi</span><br>{{ formatDate(incident.first_detected) }}</p><p><span class="monitoring-muted">Status</span><br><span class="font-semibold">{{ statusLabel(incident.status) }}</span><br><span :class="statusText[detection(incident).tone]">{{ detection(incident).label }}</span></p></div>
-            <button type="button" class="monitoring-control mt-3 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-[9px] font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" @click="openDetail(incident)"><Eye :size="12" /> Lihat detail</button>
+            <button type="button" class="monitoring-control mt-3 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-[9px] font-semibold hover:bg-inset" @click="openDetail(incident)"><Eye :size="12" /> Lihat detail</button>
           </article>
           <p v-if="!items.length" class="monitoring-muted p-6 text-center text-xs">Tidak ada insiden yang sesuai dengan filter.</p>
         </div>
 
         <div class="hidden overflow-x-auto lg:block">
           <table class="w-full min-w-[960px] border-collapse text-left">
-            <thead><tr class="monitoring-muted border-b border-slate-200 bg-slate-50 text-[9px] font-semibold uppercase tracking-[0.11em] dark:border-slate-800 dark:bg-slate-800"><th class="px-4 py-3">ID insiden</th><th class="px-4 py-3">Insiden</th><th class="px-4 py-3">IP sumber</th><th class="px-4 py-3">Severity</th><th class="px-4 py-3">Pertama terdeteksi</th><th class="px-4 py-3 text-center">Kejadian</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+            <thead><tr class="monitoring-muted border-b border-line bg-inset text-[9px] font-semibold uppercase tracking-[0.11em]"><th class="px-4 py-3">ID insiden</th><th class="px-4 py-3">Insiden</th><th class="px-4 py-3">IP sumber</th><th class="px-4 py-3">Severity</th><th class="px-4 py-3">Pertama terdeteksi</th><th class="px-4 py-3 text-center">Kejadian</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody>
-              <tr v-for="incident in items" :key="incident.id" class="border-b border-slate-200 last:border-b-0 dark:border-slate-800">
+              <tr v-for="incident in items" :key="incident.id" class="border-b border-line last:border-b-0">
                 <td class="max-w-40 px-4 py-3"><p class="monitoring-muted truncate font-mono text-[9px]" :title="incident.incident_uid">{{ incident.incident_uid }}</p></td>
                 <td class="max-w-64 px-4 py-3"><p class="truncate text-[10px] font-semibold" :title="incident.title">{{ incident.title }}</p><p class="monitoring-muted mt-0.5 text-[9px] capitalize">{{ prettify(incident.incident_type) }}</p></td>
                 <td class="px-4 py-3 font-mono text-[9px]">{{ incident.source_ip || '—' }}</td>
@@ -346,25 +346,25 @@ defineExpose({ openIncident: openDetail })
                 <td class="monitoring-muted px-4 py-3 text-[9px]">{{ formatDate(incident.first_detected) }}</td>
                 <td class="px-4 py-3 text-center text-[10px] font-semibold">{{ incident.occurrences }}</td>
                 <td class="px-4 py-3 text-[9px]"><p class="font-semibold">{{ statusLabel(incident.status) }}</p><p :class="statusText[detection(incident).tone]">{{ detection(incident).label }}</p></td>
-                <td class="px-4 py-3 text-right"><button type="button" class="monitoring-control inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[9px] font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" @click="openDetail(incident)"><Eye :size="12" /> Detail</button></td>
+                <td class="px-4 py-3 text-right"><button type="button" class="monitoring-control inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[9px] font-semibold hover:bg-inset" @click="openDetail(incident)"><Eye :size="12" /> Detail</button></td>
               </tr>
               <tr v-if="!items.length"><td colspan="8" class="monitoring-muted px-4 py-14 text-center text-xs">Tidak ada insiden yang sesuai dengan filter.</td></tr>
             </tbody>
           </table>
         </div>
 
-        <footer class="monitoring-muted flex items-center justify-between border-t border-slate-200 px-4 py-3 text-[9px] dark:border-slate-800"><span>{{ total }} insiden</span><div class="flex items-center gap-2"><button type="button" :disabled="page <= 1" class="monitoring-control inline-flex h-8 w-8 items-center justify-center rounded-lg disabled:opacity-40" aria-label="Halaman sebelumnya" @click="changePage(page - 1)"><ChevronLeft :size="13" /></button><span>Halaman {{ page }} / {{ pages }}</span><button type="button" :disabled="page >= pages" class="monitoring-control inline-flex h-8 w-8 items-center justify-center rounded-lg disabled:opacity-40" aria-label="Halaman berikutnya" @click="changePage(page + 1)"><ChevronRight :size="13" /></button></div></footer>
+        <footer class="monitoring-muted flex items-center justify-between border-t border-line px-4 py-3 text-[9px]"><span>{{ total }} insiden</span><div class="flex items-center gap-2"><button type="button" :disabled="page <= 1" class="monitoring-control inline-flex h-8 w-8 items-center justify-center rounded-lg disabled:opacity-40" aria-label="Halaman sebelumnya" @click="changePage(page - 1)"><ChevronLeft :size="13" /></button><span>Halaman {{ page }} / {{ pages }}</span><button type="button" :disabled="page >= pages" class="monitoring-control inline-flex h-8 w-8 items-center justify-center rounded-lg disabled:opacity-40" aria-label="Halaman berikutnya" @click="changePage(page + 1)"><ChevronRight :size="13" /></button></div></footer>
       </template>
     </section>
 
     <Transition name="fade">
       <div
         v-if="detail || detailLoading"
-        class="fixed inset-0 z-[70] flex justify-end bg-slate-950/40 backdrop-blur-[1px]"
+        class="fixed inset-0 z-[70] flex justify-end bg-ink-950/40 backdrop-blur-[1px]"
         @click.self="detail = null"
       >
         <aside
-          class="h-full w-full max-w-2xl overflow-y-auto border-l border-slate-200 bg-white text-slate-900 shadow-soft dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+          class="h-full w-full max-w-2xl overflow-y-auto border-l border-line bg-panel text-copy shadow-soft"
           aria-label="Incident response"
         >
           <header class="monitoring-header z-10 justify-between">
@@ -372,7 +372,7 @@ defineExpose({ openIncident: openDetail })
               <p class="monitoring-muted text-[9px] font-semibold uppercase tracking-[0.14em]">Incident response</p>
               <p class="mt-0.5 text-sm font-semibold">Investigasi dan penanganan</p>
             </div>
-            <button type="button" class="monitoring-muted inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Tutup detail" @click="detail = null">
+            <button type="button" class="brand-focus monitoring-muted inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-inset" aria-label="Tutup detail" @click="detail = null">
               <X :size="18" />
             </button>
           </header>
@@ -416,7 +416,7 @@ defineExpose({ openIncident: openDetail })
               </div>
             </section>
 
-            <section class="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-[10px] dark:bg-slate-800 sm:grid-cols-3">
+            <section class="grid grid-cols-2 gap-2 rounded-xl bg-inset p-3 text-[10px] sm:grid-cols-3">
               <p><span class="monitoring-muted">Source IP</span><br><span class="font-mono font-semibold">{{ detail.source_ip || '—' }}</span></p>
               <p><span class="monitoring-muted">Target</span><br><span class="font-semibold">{{ detail.target_service || (detail.destination_port ? `Port ${detail.destination_port}` : defaultTarget(detail)) }}</span></p>
               <p><span class="monitoring-muted">Occurrences</span><br><span class="font-semibold">{{ detail.occurrences }}</span></p>
@@ -444,8 +444,8 @@ defineExpose({ openIncident: openDetail })
                 <span class="monitoring-muted text-[9px]">Manual dan terverifikasi</span>
               </div>
               <ol class="mt-3 space-y-2">
-                <li v-for="(step, index) in playbook" :key="step.title" class="flex gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-                  <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[9px] font-bold dark:bg-slate-800">{{ index + 1 }}</span>
+                <li v-for="(step, index) in playbook" :key="step.title" class="flex gap-3 rounded-xl border border-line p-3">
+                  <span class="brand-accent flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[9px] font-bold">{{ index + 1 }}</span>
                   <div>
                     <p class="text-[10px] font-semibold">{{ step.title }}</p>
                     <p class="monitoring-muted mt-1 text-[9px] leading-4">{{ step.detail }}</p>
@@ -454,7 +454,7 @@ defineExpose({ openIncident: openDetail })
               </ol>
             </section>
 
-            <section class="rounded-[18px] border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
+            <section class="rounded-[18px] border border-line bg-inset p-4">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h4 class="text-xs font-semibold">Tindakan workflow</h4>
@@ -531,8 +531,8 @@ defineExpose({ openIncident: openDetail })
               <h4 class="text-xs font-semibold">Timeline dan audit</h4>
               <div class="mt-3 space-y-0">
                 <div v-for="(entry, index) in timeline" :key="entry.id" class="relative flex gap-3 pb-4 last:pb-0">
-                  <span v-if="index < timeline.length - 1" class="absolute left-[7px] top-4 h-[calc(100%-0.25rem)] w-px bg-slate-200 dark:bg-slate-700" />
-                  <span class="relative mt-1.5 h-3.5 w-3.5 shrink-0 rounded-full border-2 border-white bg-slate-500 ring-1 ring-slate-200 dark:border-slate-900 dark:ring-slate-700" />
+                  <span v-if="index < timeline.length - 1" class="absolute left-[7px] top-4 h-[calc(100%-0.25rem)] w-px bg-line" />
+                  <span class="relative mt-1.5 h-3.5 w-3.5 shrink-0 rounded-full border-2 border-panel bg-line-strong ring-1 ring-line" />
                   <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-baseline justify-between gap-2">
                       <p class="text-[10px] font-semibold">{{ entry.title }}</p>

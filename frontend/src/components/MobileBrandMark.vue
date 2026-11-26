@@ -16,7 +16,7 @@ defineEmits(['open-sidebar'])
   <div class="flex min-w-0 items-center gap-2 lg:hidden">
     <button
       type="button"
-      class="monitoring-muted inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-sky-500/50 dark:hover:bg-slate-800"
+      class="brand-focus inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-brand-700 transition hover:bg-inset dark:text-brand-300"
       :aria-label="`Open navigation — ${appName}`"
       @click="$emit('open-sidebar')"
     >

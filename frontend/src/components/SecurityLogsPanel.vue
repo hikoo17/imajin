@@ -107,23 +107,23 @@ onMounted(load)
     <div v-if="error" class="mt-4 flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs" :class="statusSurface.warning" role="alert"><AlertCircle :size="15" class="mt-0.5 shrink-0" />{{ error }}</div>
 
     <section class="monitoring-card mt-4 overflow-hidden" aria-label="Collected security logs">
-      <p class="monitoring-muted border-b border-slate-200 px-4 py-3 text-xs dark:border-slate-800">Severity describes the recorded event, not a current alert.</p>
+      <p class="monitoring-muted border-b border-line px-4 py-3 text-xs">Severity describes the recorded event, not a current alert.</p>
       <div v-if="loading" class="flex min-h-48 items-center justify-center"><LoaderCircle :size="20" class="monitoring-muted animate-spin" /></div>
       <template v-else>
-        <div class="divide-y divide-slate-200 dark:divide-slate-800">
+        <div class="divide-y divide-line">
           <article v-for="event in items" :key="event.id" class="px-4 py-3">
             <div class="grid gap-2 lg:grid-cols-[10rem_10rem_11rem_minmax(0,1fr)_auto] lg:items-center">
               <time class="monitoring-muted text-[9px]" :datetime="event.observed_at">{{ formatDate(event.observed_at) }}</time>
               <div class="min-w-0"><p class="truncate text-[10px] font-semibold">{{ event.source }}</p><p class="monitoring-muted mt-0.5 truncate text-[8px] uppercase tracking-wide">{{ event.collector_id }} · {{ event.classification }}</p></div>
               <div class="min-w-0"><p class="truncate text-[10px] font-medium">{{ event.event_type }}</p><p class="monitoring-muted mt-0.5 truncate font-mono text-[9px]">{{ event.source_ip || event.target_service || 'local' }}<span v-if="event.destination_port">:{{ event.destination_port }}</span></p></div>
               <p class="monitoring-muted text-[10px] leading-4">{{ event.description }}</p>
-              <div class="flex items-center gap-2"><span class="rounded-full px-2 py-1 text-[8px] font-bold uppercase" :class="statusSurface.neutral">{{ event.severity }}</span><button v-if="event.raw_event" type="button" class="monitoring-control inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[8px] font-semibold hover:bg-slate-100 dark:hover:bg-slate-800" :aria-expanded="expanded.has(event.id)" @click="toggleRaw(event.id)">Raw <ChevronDown :size="10" class="transition" :class="expanded.has(event.id) ? 'rotate-180' : ''" /></button></div>
+              <div class="flex items-center gap-2"><span class="rounded-full px-2 py-1 text-[8px] font-bold uppercase" :class="statusSurface.neutral">{{ event.severity }}</span><button v-if="event.raw_event" type="button" class="monitoring-control inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[8px] font-semibold hover:bg-inset" :aria-expanded="expanded.has(event.id)" @click="toggleRaw(event.id)">Raw <ChevronDown :size="10" class="transition" :class="expanded.has(event.id) ? 'rotate-180' : ''" /></button></div>
             </div>
             <pre v-if="event.raw_event && expanded.has(event.id)" class="mt-3 overflow-x-auto rounded-xl bg-[#0d1117] p-3 text-[9px] leading-4 text-[#c9d1d9]">{{ event.raw_event }}</pre>
           </article>
           <div v-if="!items.length" class="monitoring-muted flex min-h-40 items-center justify-center px-4 text-center text-xs">No security logs match the current filters.</div>
         </div>
-        <footer class="monitoring-muted flex items-center justify-between border-t border-slate-200 px-4 py-3 text-[9px] dark:border-slate-800"><span>{{ total }} normalized events</span><div class="flex items-center gap-2"><button type="button" :disabled="page <= 1" class="monitoring-control inline-flex h-8 w-8 items-center justify-center rounded-lg disabled:opacity-40" aria-label="Previous page" @click="changePage(page - 1)"><ChevronLeft :size="13" /></button><span>Page {{ page }} / {{ pages }}</span><button type="button" :disabled="page >= pages" class="monitoring-control inline-flex h-8 w-8 items-center justify-center rounded-lg disabled:opacity-40" aria-label="Next page" @click="changePage(page + 1)"><ChevronRight :size="13" /></button></div></footer>
+        <footer class="monitoring-muted flex items-center justify-between border-t border-line px-4 py-3 text-[9px]"><span>{{ total }} normalized events</span><div class="flex items-center gap-2"><button type="button" :disabled="page <= 1" class="monitoring-control inline-flex h-8 w-8 items-center justify-center rounded-lg disabled:opacity-40" aria-label="Previous page" @click="changePage(page - 1)"><ChevronLeft :size="13" /></button><span>Page {{ page }} / {{ pages }}</span><button type="button" :disabled="page >= pages" class="monitoring-control inline-flex h-8 w-8 items-center justify-center rounded-lg disabled:opacity-40" aria-label="Next page" @click="changePage(page + 1)"><ChevronRight :size="13" /></button></div></footer>
       </template>
     </section>
     <p class="monitoring-muted mt-3 text-[9px] leading-4">Raw excerpts are redacted by both the collector and API, are visible only to administrators, and are removed according to the configured short retention period.</p>

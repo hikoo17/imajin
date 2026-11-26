@@ -935,9 +935,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="h-[100dvh] overflow-hidden bg-canvas text-copy dark:bg-[#341419] dark:text-[#fff7f7]">
+  <div class="h-[100dvh] overflow-hidden bg-canvas text-copy">
     <div v-if="authState === 'checking'" class="flex h-full items-center justify-center">
-      <LoaderCircle :size="24" class="animate-spin text-brand-600" aria-label="Checking session" />
+      <LoaderCircle :size="24" class="animate-spin text-brand-600 dark:text-brand-400" aria-label="Checking session" />
     </div>
 
     <LoginPage

@@ -84,19 +84,19 @@ function hourLabel(value) {
   <article class="monitoring-card p-4 sm:p-5" aria-labelledby="threat-chart-title">
     <div class="flex items-start justify-between gap-3">
       <div>
-        <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600 dark:text-slate-400">Activity</p>
+        <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Activity</p>
         <h3 id="threat-chart-title" class="mt-1 text-sm font-semibold">Incident trend · 24 hours</h3>
-        <p class="mt-1 text-[9px] text-slate-600 dark:text-slate-400">Riwayat insiden baru per jam, bukan status ancaman saat ini.</p>
+        <p class="mt-1 text-[9px] text-muted">Riwayat insiden baru per jam, bukan status ancaman saat ini.</p>
       </div>
-      <span v-if="coordinates.length" class="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-[9px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">Peak: {{ peak }}</span>
+      <span v-if="coordinates.length" class="shrink-0 rounded-full border border-line bg-inset px-2.5 py-1.5 font-mono text-[9px] font-semibold text-muted">Peak: {{ peak }}</span>
     </div>
 
-    <div v-if="loading" class="mt-4 flex h-[212px] items-center justify-center gap-2 rounded-xl bg-slate-50 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+    <div v-if="loading" class="mt-4 flex h-[212px] items-center justify-center gap-2 rounded-xl bg-inset text-xs text-muted">
       <LoaderCircle :size="17" class="animate-spin" /> Memuat aktivitas...
     </div>
 
     <div v-else-if="coordinates.length" class="mt-4 flex min-w-0 gap-2">
-      <div class="relative h-44 w-6 shrink-0 font-mono text-[8px] text-slate-600 dark:text-slate-400" aria-hidden="true">
+      <div class="relative h-44 w-6 shrink-0 font-mono text-[8px] text-muted" aria-hidden="true">
         <span
           v-for="line in gridLines"
           :key="line.level"
@@ -110,7 +110,7 @@ function hourLabel(value) {
           :viewBox="`0 0 ${width} ${height}`"
           preserveAspectRatio="none"
           class="h-44 w-full overflow-visible"
-          :class="peak ? 'text-sky-700 dark:text-sky-400' : 'text-slate-500 dark:text-slate-400'"
+          :class="peak ? 'text-brand-600 dark:text-brand-400' : 'text-muted'"
           role="img"
           aria-label="Incident activity during the last 24 hours"
         >
@@ -128,8 +128,7 @@ function hourLabel(value) {
             :x2="width - padding.right"
             :y1="line.y"
             :y2="line.y"
-            stroke="currentColor"
-            class="text-slate-200 dark:text-slate-700"
+            class="stroke-line"
             stroke-width="1"
             vector-effect="non-scaling-stroke"
           />
@@ -145,14 +144,14 @@ function hourLabel(value) {
           />
 
           <g v-for="point in coordinates" :key="point.timestamp">
-            <circle v-if="point.value" :cx="point.x" :cy="point.y" r="3" fill="currentColor" stroke-width="1.5" class="stroke-white dark:stroke-slate-900" vector-effect="non-scaling-stroke" />
+            <circle v-if="point.value" :cx="point.x" :cy="point.y" r="3" fill="currentColor" stroke-width="1.5" class="stroke-panel" vector-effect="non-scaling-stroke" />
             <circle :cx="point.x" :cy="point.y" r="10" fill="transparent">
               <title>{{ hourLabel(point.timestamp) }} · {{ point.value }} insiden</title>
             </circle>
           </g>
         </svg>
 
-        <div class="relative mt-1 h-5 font-mono text-[8px] text-slate-600 dark:text-slate-400" aria-hidden="true">
+        <div class="relative mt-1 h-5 font-mono text-[8px] text-muted" aria-hidden="true">
           <span
             v-for="(point, index) in xLabels"
             :key="`label-${point.timestamp}`"
@@ -164,7 +163,7 @@ function hourLabel(value) {
       </div>
     </div>
 
-    <div v-else class="mt-4 flex h-[212px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 text-center text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+    <div v-else class="mt-4 flex h-[212px] items-center justify-center rounded-xl border border-dashed border-line bg-inset px-4 text-center text-xs text-muted">
       Riwayat insiden 24 jam belum tersedia.
     </div>
   </article>

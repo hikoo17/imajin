@@ -149,7 +149,7 @@ const outputs = computed(() => [
       <button
         v-if="mobileSidebarOpen"
         type="button"
-        class="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-[1px] lg:hidden"
+        class="navigation-backdrop"
         aria-label="Tutup navigasi"
         @click="$emit('close-sidebar')"
       />
@@ -183,13 +183,13 @@ const outputs = computed(() => [
       <header class="monitoring-header justify-end">
         <MobileBrandMark :app-name="appName" class="mr-auto" @open-sidebar="$emit('open-sidebar')" />
         <div class="hidden min-w-0 flex-1 lg:block">
-          <p class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.14em]">Infrastructure</p>
+          <p class="brand-kicker text-[10px]">Infrastructure</p>
           <h1 class="mt-0.5 text-sm font-semibold">IoT Monitoring</h1>
         </div>
         <AccountMenu :user="currentUser" @manage-users="$emit('open-users')" @logout="$emit('logout')" />
         <button
           type="button"
-          class="monitoring-muted ml-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-sky-500/50 dark:hover:bg-slate-800"
+          class="brand-focus monitoring-muted ml-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition hover:bg-inset"
           :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'"
           :title="theme === 'dark' ? 'Light mode' : 'Dark mode'"
           @click="$emit('toggle-theme')"
@@ -200,9 +200,9 @@ const outputs = computed(() => [
       </header>
 
       <div class="mx-auto w-full max-w-7xl px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-5 sm:px-7 lg:px-8 lg:pb-8 lg:pt-6">
-        <section>
+        <section class="brand-intro">
           <div class="min-w-0">
-            <p class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.16em]">Infrastructure</p>
+            <p class="brand-kicker text-[10px]">Infrastructure</p>
             <h2 class="mt-1 text-xl font-semibold tracking-[-0.025em]">IoT Monitoring</h2>
             <p class="monitoring-muted mt-1 text-xs">Status perangkat, output fisik, dan event keamanan secara real-time.</p>
           </div>
@@ -264,7 +264,7 @@ const outputs = computed(() => [
               </div>
             </div>
 
-            <div class="mt-3 grid grid-cols-3 divide-x divide-slate-200 overflow-hidden rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800" aria-label="Status output perangkat">
+            <div class="mt-3 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-xl border border-line bg-inset/50" aria-label="Status output perangkat">
               <div
                 v-for="output in outputs"
                 :key="output.key"
@@ -290,26 +290,26 @@ const outputs = computed(() => [
             </div>
             <p v-if="lastUpdated" class="monitoring-muted mt-2 text-[10px]">Pembaruan terakhir perangkat: {{ lastUpdated }}</p>
 
-            <div v-if="securityEvent && activity.tone === 'alert'" class="mt-3 grid grid-cols-3 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+            <div v-if="securityEvent && activity.tone === 'alert'" class="mt-3 grid grid-cols-3 overflow-hidden rounded-xl border border-line">
               <div class="min-w-0 p-2.5">
                 <p class="monitoring-muted text-[9px] font-medium">Sumber</p>
                 <p class="mt-0.5 truncate text-[10px] font-semibold" :title="securityEvent.source">
                   {{ securityEvent.source }}
                 </p>
               </div>
-              <div class="min-w-0 border-l border-slate-200 p-2.5 dark:border-slate-800">
+              <div class="min-w-0 border-l border-line p-2.5">
                 <p class="monitoring-muted text-[9px] font-medium">Event terkait terakhir</p>
                 <p class="mt-0.5 truncate text-[10px] font-semibold" :title="securityEvent.event_type">
                   {{ securityEvent.event_type }}
                 </p>
               </div>
-              <div class="min-w-0 border-l border-slate-200 p-2.5 dark:border-slate-800">
+              <div class="min-w-0 border-l border-line p-2.5">
                 <p class="monitoring-muted text-[9px] font-medium">Severity</p>
                 <p class="mt-0.5 truncate text-[10px] font-semibold uppercase">
                   {{ securityEvent.severity }}
                 </p>
               </div>
-              <div v-if="securityEvent.source_ip" class="col-span-3 min-w-0 border-t border-slate-200 p-2.5 dark:border-slate-800">
+              <div v-if="securityEvent.source_ip" class="col-span-3 min-w-0 border-t border-line p-2.5">
                 <p class="monitoring-muted text-[9px] font-medium">IP sumber</p>
                 <p class="mt-0.5 truncate font-mono text-[10px] font-semibold">
                   {{ securityEvent.source_ip }}
@@ -321,7 +321,7 @@ const outputs = computed(() => [
               v-if="reading.activity === 'ABNORMAL' && currentUser?.role === 'admin'"
               type="button"
               :disabled="resetPending"
-              class="monitoring-control mt-3 inline-flex h-8 items-center gap-2 rounded-lg px-3 text-[10px] font-semibold transition hover:bg-slate-100 disabled:cursor-wait disabled:opacity-60 dark:hover:bg-slate-800"
+              class="monitoring-control mt-3 inline-flex h-8 items-center gap-2 rounded-lg px-3 text-[10px] font-semibold transition hover:bg-inset disabled:cursor-wait disabled:opacity-60"
               @click="$emit('reset-demo')"
             >
               <LoaderCircle v-if="resetPending" :size="12" class="animate-spin" />

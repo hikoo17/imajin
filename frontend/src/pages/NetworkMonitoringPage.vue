@@ -173,7 +173,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
 
 <template>
   <div class="monitoring-shell">
-    <Transition name="fade"><button v-if="mobileSidebarOpen" type="button" class="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-[1px] lg:hidden" aria-label="Tutup navigasi" @click="$emit('close-sidebar')" /></Transition>
+    <Transition name="fade"><button v-if="mobileSidebarOpen" type="button" class="navigation-backdrop" aria-label="Tutup navigasi" @click="$emit('close-sidebar')" /></Transition>
     <ChatSidebar
       :conversations="conversations" :active-id="activeId" :collapsed="sidebarCollapsed"
       :mobile-open="mobileSidebarOpen" :theme="theme" :app-name="appName"
@@ -190,15 +190,15 @@ onBeforeUnmount(() => window.clearInterval(timer))
     <main class="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
       <header class="monitoring-header">
         <MobileBrandMark :app-name="appName" class="mr-auto" @open-sidebar="$emit('open-sidebar')" />
-        <div class="hidden min-w-0 flex-1 lg:block"><p class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.14em]">Infrastructure</p><h1 class="mt-0.5 text-sm font-semibold">Network Monitoring</h1></div>
+        <div class="hidden min-w-0 flex-1 lg:block"><p class="brand-kicker text-[10px]">Infrastructure</p><h1 class="mt-0.5 text-sm font-semibold">Network Monitoring</h1></div>
         <AccountMenu :user="currentUser" @manage-users="$emit('open-users')" @logout="$emit('logout')" />
-        <button type="button" class="monitoring-muted ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-sky-500/50 dark:hover:bg-slate-800" :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'" @click="$emit('toggle-theme')"><Sun v-if="theme === 'dark'" :size="17" /><Moon v-else :size="17" /></button>
+        <button type="button" class="brand-focus monitoring-muted ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg transition hover:bg-inset" :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'" @click="$emit('toggle-theme')"><Sun v-if="theme === 'dark'" :size="17" /><Moon v-else :size="17" /></button>
       </header>
 
       <div class="mx-auto w-full max-w-7xl px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-5 sm:px-7 lg:px-8 lg:pb-10 lg:pt-6">
-        <section class="flex flex-wrap items-end justify-between gap-4">
+        <section class="brand-intro flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.16em]">MikroTik network</p>
+            <p class="brand-kicker text-[10px]">MikroTik network</p>
             <h2 class="mt-1 text-xl font-semibold tracking-[-0.025em]">{{ device?.identity || 'Router belum teridentifikasi' }}</h2>
             <p v-if="device" class="monitoring-muted mt-1 text-xs">{{ device.model }} · RouterOS {{ device.routeros_version }} · terakhir diterima {{ formatDate(overview?.last_seen_at) }}</p>
           </div>
@@ -206,7 +206,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
             <span class="inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-[11px] font-semibold" :class="statusSurface[availability.tone]">
               <component :is="availability.icon" :size="14" />{{ availability.label }}
             </span>
-            <button type="button" :disabled="loading || historyLoading" class="monitoring-control inline-flex h-9 items-center gap-2 rounded-xl px-3 text-[11px] font-semibold hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-slate-800" @click="refresh">
+            <button type="button" :disabled="loading || historyLoading" class="monitoring-control inline-flex h-9 items-center gap-2 rounded-xl px-3 text-[11px] font-semibold transition hover:bg-inset disabled:opacity-50" @click="refresh">
               <RefreshCw :size="13" :class="loading || historyLoading ? 'animate-spin' : ''" />Refresh
             </button>
           </div>
@@ -217,7 +217,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
 
         <section class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <article class="monitoring-card p-4 sm:p-5">
-            <div class="flex items-start justify-between"><div><p class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.14em]">Router profile</p><p class="mt-1 text-sm font-semibold">{{ device?.model || 'Belum tersedia' }}</p></div><Router :size="20" class="monitoring-muted" /></div>
+            <div class="flex items-start justify-between gap-3"><div><p class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.14em]">Router profile</p><p class="mt-1 text-sm font-semibold">{{ device?.model || 'Belum tersedia' }}</p></div><span class="brand-accent grid h-9 w-9 shrink-0 place-items-center rounded-xl"><Router :size="18" /></span></div>
             <dl class="mt-4 grid gap-3 text-xs sm:grid-cols-3">
               <div><dt class="monitoring-muted">Version</dt><dd class="mt-1 font-medium">{{ device?.routeros_version || '—' }}</dd></div>
               <div><dt class="monitoring-muted">Architecture</dt><dd class="mt-1 font-medium">{{ device?.architecture || '—' }}</dd></div>
@@ -237,7 +237,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
 
         <section class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label="Metrik MikroTik terbaru">
           <article v-for="card in cards" :key="card.key" class="monitoring-card p-3.5">
-            <div class="flex items-center justify-between"><span class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.12em]">{{ card.label }}</span><component :is="card.icon" :size="15" class="monitoring-muted" /></div>
+            <div class="flex items-center justify-between gap-2"><span class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.12em]">{{ card.label }}</span><component :is="card.icon" :size="15" class="shrink-0 text-brand-700 dark:text-brand-300" /></div>
             <p class="mt-2 text-xl font-semibold">{{ card.value }}</p>
             <p class="monitoring-muted mt-1 truncate text-[10px]" :title="card.detail">{{ card.detail }}</p>
           </article>
@@ -246,8 +246,8 @@ onBeforeUnmount(() => window.clearInterval(timer))
         <section class="mt-4">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div><h3 class="text-sm font-semibold">Network analytics</h3><p class="monitoring-muted mt-0.5 text-[10px]">Counter RouterOS tervalidasi dan disimpan oleh backend.</p></div>
-            <div class="flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900" aria-label="Rentang waktu">
-              <button v-for="item in periods" :key="item.value" type="button" class="rounded-lg px-2.5 py-1.5 text-[10px] font-semibold" :class="period === item.value ? 'monitoring-primary' : 'monitoring-muted hover:bg-slate-100 dark:hover:bg-slate-800'" :aria-pressed="period === item.value" @click="period = item.value">{{ item.short }}</button>
+            <div class="flex rounded-xl border border-line bg-panel p-1" aria-label="Rentang waktu">
+              <button v-for="item in periods" :key="item.value" type="button" class="brand-focus rounded-lg px-2.5 py-1.5 text-[10px] font-semibold transition" :class="period === item.value ? 'brand-selected' : 'monitoring-muted hover:bg-inset'" :aria-pressed="period === item.value" @click="period = item.value">{{ item.short }}</button>
             </div>
           </div>
           <MikrotikMetricsChart :samples="history.samples" :period-label="selectedPeriod.label" :bucket-seconds="history.bucket_seconds" :loading="historyLoading" />
@@ -259,7 +259,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
             <div v-if="overview?.interfaces?.length" class="mt-4 overflow-x-auto">
               <table class="w-full min-w-[680px] text-left text-xs">
                 <thead class="monitoring-muted text-[10px] uppercase tracking-[0.1em]"><tr><th class="pb-2">Interface</th><th class="pb-2">{{ availability.tone === 'normal' ? 'Status' : 'Status terakhir' }}</th><th class="pb-2">RX</th><th class="pb-2">TX</th><th class="pb-2 text-right">Errors / Drops</th></tr></thead>
-                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                <tbody class="divide-y divide-line">
                   <tr v-for="item in overview.interfaces" :key="item.name">
                     <td class="py-3 font-mono font-medium">{{ item.name }} <span class="monitoring-muted ml-1 font-sans text-[9px]">{{ item.type }}</span></td>
                     <td class="py-3"><span class="inline-flex items-center gap-1.5 text-[10px] font-semibold" :class="statusText[interfaceTone(item)]"><span class="h-1.5 w-1.5 rounded-full" :class="statusDot[interfaceTone(item)]" aria-hidden="true" />{{ item.disabled ? 'Disabled' : item.running ? 'Running' : 'Down' }}</span></td>
@@ -269,12 +269,12 @@ onBeforeUnmount(() => window.clearInterval(timer))
                 </tbody>
               </table>
             </div>
-            <p v-else class="monitoring-muted mt-4 rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs dark:border-slate-700">Belum ada inventory interface.</p>
+            <p v-else class="monitoring-muted mt-4 rounded-xl border border-dashed border-line bg-inset p-6 text-center text-xs">Belum ada inventory interface.</p>
           </article>
           <article class="monitoring-card p-4 sm:p-5">
             <div class="flex items-center gap-2"><Activity :size="16" class="monitoring-muted" /><h3 class="text-sm font-semibold">Management services</h3></div>
             <div v-if="overview?.services?.length" class="mt-4 space-y-2">
-              <div v-for="service in overview.services" :key="`${service.name}-${service.port}`" class="flex items-center rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+              <div v-for="service in overview.services" :key="`${service.name}-${service.port}`" class="flex items-center rounded-xl border border-line p-3">
                 <span class="h-2 w-2 rounded-full" :class="statusDot[serviceTone(service)]" aria-hidden="true" />
                 <div class="ml-3 flex-1"><p class="text-xs font-semibold">{{ service.name }}</p><p class="monitoring-muted text-[9px]">{{ service.protocol.toUpperCase() }} · port {{ service.port }}</p></div>
                 <span class="text-[9px] font-semibold uppercase" :class="statusText[serviceTone(service)]">{{ availability.tone === 'normal' ? '' : 'Terakhir: ' }}{{ service.disabled ? 'disabled' : serviceTone(service) === 'warning' ? 'enabled · tinjau' : 'enabled' }}</span>

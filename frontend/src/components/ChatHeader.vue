@@ -40,13 +40,11 @@ defineEmits([
 </script>
 
 <template>
-  <header
-    class="flex h-[68px] shrink-0 items-center border-b border-line bg-white/95 px-3 backdrop-blur-xl dark:border-[#64252d] dark:bg-[#2b0b0f]/95 sm:px-6 lg:px-8"
-  >
+  <header class="monitoring-header">
     <MobileBrandMark :app-name="appName" class="mr-auto" @open-sidebar="$emit('open-sidebar')" />
     <div class="hidden min-w-0 flex-1 lg:block">
-      <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-accent-300">Chat</p>
-      <h2 class="mt-0.5 truncate text-sm font-semibold text-copy dark:text-[#fff7f7]">{{ title }}</h2>
+      <p class="brand-kicker text-[10px]">Chat</p>
+      <h2 class="mt-0.5 truncate text-sm font-semibold">{{ title }}</h2>
     </div>
     <ModelSelector
       :catalog="modelCatalog"
@@ -60,7 +58,7 @@ defineEmits([
     <AccountMenu :user="currentUser" @manage-users="$emit('open-users')" @logout="$emit('logout')" />
     <button
       type="button"
-      class="ml-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-brand-50 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:text-[#dac1c4] dark:hover:bg-brand-600/10 dark:hover:text-[#fbd1d5]"
+      class="brand-focus ml-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-inset hover:text-copy"
       :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'"
       :title="theme === 'dark' ? 'Light mode' : 'Dark mode'"
       @click="$emit('toggle-theme')"

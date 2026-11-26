@@ -61,7 +61,7 @@ function saveRule(rule) {
   <div>
     <div v-if="rules.length" class="grid gap-4 xl:grid-cols-2">
       <article v-for="rule in rules" :key="rule.id" class="monitoring-card overflow-hidden">
-        <header class="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-3.5 dark:border-slate-800">
+        <header class="flex items-start justify-between gap-4 border-b border-line px-4 py-3.5">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <h3 class="text-sm font-semibold">{{ rule.rule_name }}</h3>
@@ -77,12 +77,12 @@ function saveRule(rule) {
             :aria-label="rule.rule_name"
             :aria-checked="rule.enabled"
             :disabled="Boolean(savingRuleId)"
-            class="relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition focus-visible:ring-2 focus-visible:ring-sky-500/50 disabled:opacity-50"
-            :class="rule.enabled ? 'bg-emerald-600' : 'bg-slate-400 dark:bg-slate-600'"
+            class="brand-focus relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50"
+            :class="rule.enabled ? 'bg-emerald-600' : 'bg-zinc-500'"
             @click="toggleRule(rule)"
           >
             <span class="absolute left-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-white shadow-sm transition" :class="rule.enabled ? 'translate-x-5' : ''">
-              <LoaderCircle v-if="savingRuleId === rule.id" :size="10" class="animate-spin text-slate-700" />
+              <LoaderCircle v-if="savingRuleId === rule.id" :size="10" class="animate-spin text-zinc-700" />
             </span>
           </button>
         </header>
@@ -113,7 +113,7 @@ function saveRule(rule) {
             </label>
           </div>
 
-          <div class="monitoring-muted mt-4 grid gap-2 rounded-xl bg-slate-50 p-3 text-[9px] dark:bg-slate-800 sm:grid-cols-3">
+          <div class="monitoring-muted mt-4 grid gap-2 rounded-xl bg-inset p-3 text-[9px] sm:grid-cols-3">
             <span class="inline-flex items-center gap-1.5"><Shield :size="12" /> {{ rule.triggered_count }} recorded triggers</span>
             <span class="inline-flex items-center gap-1.5"><Clock3 :size="12" /> {{ formatDate(rule.last_detected_at) }}</span>
             <span class="inline-flex items-center gap-1.5" :class="statusText[rule.sync_status === 'synced' ? 'normal' : rule.sync_status === 'error' ? 'warning' : 'neutral']">

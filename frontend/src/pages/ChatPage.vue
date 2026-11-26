@@ -47,12 +47,12 @@ defineEmits([
 </script>
 
 <template>
-  <div class="flex h-[100dvh] overflow-hidden bg-canvas text-copy dark:bg-[#341419] dark:text-[#fff7f7]">
+  <div class="monitoring-shell">
     <Transition name="fade">
       <button
         v-if="mobileSidebarOpen"
         type="button"
-        class="fixed inset-0 z-40 bg-[#3d1015]/35 backdrop-blur-[1px] lg:hidden"
+        class="navigation-backdrop"
         aria-label="Close conversations"
         @click="$emit('close-sidebar')"
       />
@@ -82,7 +82,7 @@ defineEmits([
       @logout="$emit('logout')"
     />
 
-    <main class="flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas dark:bg-[#341419]">
+    <main class="flex min-w-0 flex-1 flex-col overflow-hidden">
       <ChatHeader
         :title="title"
         :app-name="appName"

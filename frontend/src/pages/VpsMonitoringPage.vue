@@ -239,7 +239,7 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
       <button
         v-if="mobileSidebarOpen"
         type="button"
-        class="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-[1px] lg:hidden"
+        class="navigation-backdrop"
         aria-label="Tutup navigasi"
         @click="$emit('close-sidebar')"
       />
@@ -274,13 +274,13 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
       <header class="monitoring-header">
         <MobileBrandMark :app-name="appName" class="mr-auto" @open-sidebar="$emit('open-sidebar')" />
         <div class="hidden min-w-0 flex-1 lg:block">
-          <p class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.14em]">Infrastructure</p>
+          <p class="brand-kicker text-[10px]">Infrastructure</p>
           <h1 class="mt-0.5 text-sm font-semibold">VPS Monitoring</h1>
         </div>
         <AccountMenu :user="currentUser" @manage-users="$emit('open-users')" @logout="$emit('logout')" />
         <button
           type="button"
-          class="monitoring-muted ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-sky-500/50 dark:hover:bg-slate-800"
+          class="brand-focus monitoring-muted ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg transition hover:bg-inset"
           :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'"
           @click="$emit('toggle-theme')"
         >
@@ -290,9 +290,9 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
       </header>
 
       <div class="mx-auto w-full max-w-7xl px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-5 sm:px-7 lg:px-8 lg:pb-10 lg:pt-6">
-        <section class="flex flex-wrap items-end justify-between gap-4">
+        <section class="brand-intro flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.16em]">Server operations</p>
+            <p class="brand-kicker text-[10px]">Server operations</p>
             <h2 class="mt-1 text-xl font-semibold tracking-[-0.025em]">{{ host.hostname || 'VPS belum teridentifikasi' }}</h2>
             <p class="monitoring-muted mt-1 text-xs">
               {{ host.ip_address || 'IP belum tersedia' }} · terakhir diterima {{ formatDate(overview?.last_seen_at) }}
@@ -308,7 +308,7 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
             <button
               type="button"
               :disabled="overviewLoading || historyLoading"
-              class="monitoring-control inline-flex h-9 items-center gap-2 rounded-xl px-3 text-[11px] font-semibold transition hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-slate-800"
+              class="monitoring-control inline-flex h-9 items-center gap-2 rounded-xl px-3 text-[11px] font-semibold transition hover:bg-inset disabled:opacity-50"
               @click="refresh"
             >
               <RefreshCw :size="13" :class="overviewLoading || historyLoading ? 'animate-spin' : ''" /> Refresh
@@ -329,7 +329,7 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
                 <p class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.14em]">Host profile</p>
                 <p class="mt-1 text-sm font-semibold">{{ host.os_name || 'OS belum tersedia' }} {{ host.os_version || '' }}</p>
               </div>
-              <Server :size="19" class="monitoring-muted" />
+              <span class="brand-accent grid h-9 w-9 shrink-0 place-items-center rounded-xl"><Server :size="18" /></span>
             </div>
             <dl class="mt-4 grid gap-3 text-xs sm:grid-cols-3">
               <div><dt class="monitoring-muted">Kernel</dt><dd class="mt-1 truncate font-medium" :title="host.kernel_version">{{ host.kernel_version || '—' }}</dd></div>
@@ -364,7 +364,7 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
           <article v-for="metric in metricCards" :key="metric.key" class="monitoring-card p-3.5">
             <div class="flex items-center justify-between gap-2">
               <span class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.12em]">{{ metric.label }}</span>
-              <component :is="metric.icon" :size="15" class="monitoring-muted" />
+              <component :is="metric.icon" :size="15" class="shrink-0 text-brand-700 dark:text-brand-300" />
             </div>
             <p class="mt-2 text-xl font-semibold tracking-[-0.025em]">{{ metric.value }}</p>
             <p class="monitoring-muted mt-1 truncate text-[10px]" :title="metric.detail">{{ metric.detail }}</p>
@@ -374,13 +374,13 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
         <section class="mt-4">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div><h3 class="text-sm font-semibold">Resource analytics</h3><p class="monitoring-muted mt-0.5 text-[10px]">Nilai hanya berasal dari sampel collector yang tervalidasi.</p></div>
-            <div class="flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900" aria-label="Rentang waktu">
+            <div class="flex rounded-xl border border-line bg-panel p-1" aria-label="Rentang waktu">
               <button
                 v-for="item in periods"
                 :key="item.value"
                 type="button"
-                class="rounded-lg px-2.5 py-1.5 text-[10px] font-semibold transition sm:px-3"
-                :class="period === item.value ? 'monitoring-primary' : 'monitoring-muted hover:bg-slate-100 dark:hover:bg-slate-800'"
+                class="brand-focus rounded-lg px-2.5 py-1.5 text-[10px] font-semibold transition sm:px-3"
+                :class="period === item.value ? 'brand-selected' : 'monitoring-muted hover:bg-inset'"
                 :aria-pressed="period === item.value"
                 @click="period = item.value"
               >{{ item.short }}</button>
@@ -397,9 +397,9 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
         <section v-if="latest?.cpu_per_core_percent?.length" class="monitoring-card mt-4 p-4 sm:p-5">
           <div class="flex items-center gap-2"><Cpu :size="16" class="monitoring-muted" /><h3 class="text-sm font-semibold">Utilisasi per core</h3></div>
           <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div v-for="(value, index) in latest.cpu_per_core_percent" :key="index" class="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+            <div v-for="(value, index) in latest.cpu_per_core_percent" :key="index" class="rounded-xl border border-line p-3">
               <div class="flex justify-between text-[11px]"><span class="monitoring-muted">Core {{ index }}</span><strong>{{ formatPercent(value) }}</strong></div>
-              <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><span class="block h-full rounded-full bg-sky-600 dark:bg-sky-400" :style="{ width: `${Math.min(100, Number(value) || 0)}%` }" /></div>
+              <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-inset"><span class="block h-full rounded-full bg-brand-600 dark:bg-brand-400" :style="{ width: `${Math.min(100, Number(value) || 0)}%` }" /></div>
             </div>
           </div>
         </section>
@@ -410,16 +410,16 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
             <div v-if="overview?.filesystems?.length" class="mt-4 overflow-x-auto">
               <table class="w-full min-w-[520px] text-left text-xs">
                 <thead class="monitoring-muted text-[10px] uppercase tracking-[0.1em]"><tr><th class="pb-2 font-semibold">Mount</th><th class="pb-2 font-semibold">Type</th><th class="pb-2 font-semibold">Used</th><th class="pb-2 text-right font-semibold">Usage</th></tr></thead>
-                <tbody class="divide-y divide-slate-200 dark:divide-slate-800"><tr v-for="filesystem in overview.filesystems" :key="filesystem.mountpoint"><td class="py-3 font-mono font-medium">{{ filesystem.mountpoint }}</td><td class="monitoring-muted py-3">{{ filesystem.filesystem_type }}</td><td class="monitoring-muted py-3">{{ formatBytes(filesystem.used_bytes) }} / {{ formatBytes(filesystem.total_bytes) }}</td><td class="py-3 text-right font-semibold">{{ formatPercent(filesystem.percent) }}</td></tr></tbody>
+                <tbody class="divide-y divide-line"><tr v-for="filesystem in overview.filesystems" :key="filesystem.mountpoint"><td class="py-3 font-mono font-medium">{{ filesystem.mountpoint }}</td><td class="monitoring-muted py-3">{{ filesystem.filesystem_type }}</td><td class="monitoring-muted py-3">{{ formatBytes(filesystem.used_bytes) }} / {{ formatBytes(filesystem.total_bytes) }}</td><td class="py-3 text-right font-semibold">{{ formatPercent(filesystem.percent) }}</td></tr></tbody>
               </table>
             </div>
-            <p v-else class="monitoring-muted mt-4 rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs dark:border-slate-700">Detail filesystem belum tersedia.</p>
+            <p v-else class="monitoring-muted mt-4 rounded-xl border border-dashed border-line bg-inset p-6 text-center text-xs">Detail filesystem belum tersedia.</p>
           </article>
 
           <article class="monitoring-card p-4 sm:p-5">
             <div class="flex items-center gap-2"><Activity :size="16" class="monitoring-muted" /><h3 class="text-sm font-semibold">Network interfaces</h3></div>
             <div v-if="overview?.network_interfaces?.length" class="mt-4 space-y-2">
-              <div v-for="networkInterface in overview.network_interfaces" :key="networkInterface.name" class="flex items-center gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+              <div v-for="networkInterface in overview.network_interfaces" :key="networkInterface.name" class="flex items-center gap-3 rounded-xl border border-line p-3">
                 <span class="h-2 w-2 rounded-full" :class="statusDot[interfaceTone(networkInterface.status)]" aria-hidden="true" />
                 <div class="min-w-0 flex-1">
                   <p class="text-xs font-semibold">{{ networkInterface.name }} <span class="text-[9px]" :class="statusText[interfaceTone(networkInterface.status)]">· {{ availability.tone === 'normal' ? '' : 'Terakhir: ' }}{{ networkInterface.status || 'Unknown' }}</span></p>
@@ -428,7 +428,7 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
                 <div class="monitoring-muted text-right text-[10px]"><p>RX {{ formatBytes(networkInterface.rx_bytes) }}</p><p>TX {{ formatBytes(networkInterface.tx_bytes) }}</p></div>
               </div>
             </div>
-            <p v-else class="monitoring-muted mt-4 rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs dark:border-slate-700">Detail interface belum tersedia.</p>
+            <p v-else class="monitoring-muted mt-4 rounded-xl border border-dashed border-line bg-inset p-6 text-center text-xs">Detail interface belum tersedia.</p>
           </article>
         </section>
       </div>
