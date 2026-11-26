@@ -1,10 +1,11 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { Eye, EyeOff, Moon, Sun } from '@lucide/vue'
 import imajinLogo from '@imajin-logo'
 import imajinBackground from '../assets/imajin-background.png'
+import { showAlert } from '../utils/sweetAlert'
 
-defineProps({
+const props = defineProps({
   appName: { type: String, default: 'IMAJIN' },
   theme: { type: String, default: 'light' },
   loading: Boolean,
@@ -14,12 +15,37 @@ defineProps({
 const emit = defineEmits(['login', 'toggle-theme'])
 const username = ref('')
 const password = ref('')
+const usernameInput = ref(null)
+const passwordInput = ref(null)
 const showPassword = ref(false)
 
-function submit() {
-  if (!username.value.trim() || !password.value) return
-  emit('login', { username: username.value.trim(), password: password.value })
+async function showInvalidInput(text, input) {
+  await showAlert({
+    icon: 'warning',
+    title: 'Check your sign-in details',
+    text,
+    returnFocus: false,
+  })
+  input.value?.focus()
 }
+
+function submit() {
+  if (props.loading) return
+
+  const name = username.value.trim()
+  if (!name) return showInvalidInput('Enter your username.', usernameInput)
+  if (!/^[A-Za-z0-9._-]{3,64}$/.test(name)) {
+    return showInvalidInput('Use 3–64 letters, numbers, dots, underscores, or hyphens for your username.', usernameInput)
+  }
+  if (!password.value) return showInvalidInput('Enter your password.', passwordInput)
+
+  emit('login', { username: name, password: password.value })
+}
+
+watch(() => props.error, (error) => {
+  if (!error) return
+  return showAlert({ icon: 'error', title: 'Sign-in problem', text: error })
+}, { immediate: true })
 </script>
 
 <template>
@@ -52,11 +78,12 @@ function submit() {
         <p class="login-subtitle col-span-full mt-1 text-sm text-muted">Please enter your details.</p>
       </div>
 
-      <form class="login-form grid min-w-0" @submit.prevent="submit">
+      <form class="login-form grid min-w-0" novalidate @submit.prevent="submit">
         <div class="login-field grid gap-1">
           <label for="login-username" class="text-xs font-semibold">Username</label>
           <input
             id="login-username"
+            ref="usernameInput"
             v-model="username"
             type="text"
             autocomplete="username"
@@ -72,6 +99,7 @@ function submit() {
           <div class="relative">
             <input
               id="login-password"
+              ref="passwordInput"
               v-model="password"
               :type="showPassword ? 'text' : 'password'"
               autocomplete="current-password"
@@ -91,10 +119,6 @@ function submit() {
             </button>
           </div>
         </div>
-
-        <p v-if="error" class="login-error break-words rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs leading-4 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" role="alert">
-          {{ error }}
-        </p>
 
         <button
           type="submit"
@@ -146,6 +170,10 @@ function submit() {
 }
 
 @media (max-height: 30rem) {
+  .login-page {
+    --login-inset: 0.375rem;
+  }
+
   .login-card {
     gap: 0.5rem 1rem;
     padding: 0.75rem clamp(0.75rem, 3vw, 1.5rem);
@@ -191,10 +219,6 @@ function submit() {
     grid-template-columns: 4.25rem minmax(0, 1fr);
     align-items: center;
     column-gap: 0.5rem;
-  }
-
-  .login-error {
-    padding-block: 0.25rem;
   }
 
   .login-help {
