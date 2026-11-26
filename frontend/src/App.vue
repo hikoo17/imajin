@@ -1,12 +1,13 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { AlertCircle, LoaderCircle, X } from '@lucide/vue'
+import { AlertCircle, Info, LoaderCircle, X } from '@lucide/vue'
 import { useConversations } from './composables/useConversations'
 import { useIotDevice } from './composables/useIotDevice'
 import { usePageNavigation } from './composables/usePageNavigation'
 import { useSpeechRecognition } from './composables/useSpeechRecognition'
 import { useSpeechSynthesis } from './composables/useSpeechSynthesis'
 import { useTheme } from './composables/useTheme'
+import { iotReading, statusSurface } from './utils/monitoringStatus'
 import { confirmAction } from './utils/sweetAlert'
 import BackupDownloadsPage from './pages/BackupDownloadsPage.vue'
 import ChatPage from './pages/ChatPage.vue'
@@ -76,7 +77,7 @@ const modelCatalogError = ref('')
 const pendingConversationIds = reactive(new Set())
 const controllers = new Map()
 const processedVoiceSessions = new Set()
-const toast = ref('')
+const toast = ref(null)
 let toastTimer
 let relistenTimer
 let modelCatalogRequest = 0
@@ -145,11 +146,11 @@ const {
 
 const voiceError = computed(() => recognitionSpeechError.value || callError.value)
 
-function showToast(message, { duration = 5000 } = {}) {
-  toast.value = message
+function showToast(message, { duration = 5000, tone = 'neutral' } = {}) {
+  toast.value = { message, tone }
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => {
-    toast.value = ''
+    toast.value = null
   }, duration)
 }
 
@@ -884,29 +885,22 @@ watch(currentPage, (page) => {
   enforcePageAccess()
 })
 watch(() => currentUser.value?.role, enforcePageAccess)
-watch(
-  () => iotStatus.security_event?.event_id,
-  (eventId, previousEventId) => {
-    const event = iotStatus.security_event
-    if (!eventId || eventId === previousEventId || event?.activity !== 'ABNORMAL') return
+watch([iotDeviceOnline, () => iotReading(iotStatus)], ([online, { activity, area, event }], [wasOnline, previous]) => {
+  if (!online || activity !== 'ABNORMAL') {
+    if (toast.value?.tone === 'alert') toast.value = null
+    return
+  }
+  if (event?.event_id && (!wasOnline || event.event_id !== previous.event?.event_id)) {
     const sourceIp = event.source_ip ? ` · IP ${event.source_ip}` : ''
-    showToast(
-      `[${event.severity.toUpperCase()}] ${event.message} · ${event.area}${sourceIp}`,
-      { duration: 12_000 },
-    )
-  },
-)
-watch(
-  () => [iotStatus.activity, iotStatus.area],
-  ([activity, area], [previousActivity, previousArea]) => {
-    if (activity !== 'ABNORMAL') return
-    if (iotStatus.security_event?.activity === 'ABNORMAL') return
-    if (previousActivity === 'ABNORMAL' && previousArea === area) return
-    showToast(`Peringatan: aktivitas abnormal terdeteksi di ${area || 'area yang tidak diketahui'}.`, {
-      duration: 10_000,
+    showToast(`[${event.severity.toUpperCase()}] ${event.message} · ${event.area}${sourceIp}`, {
+      duration: 12_000, tone: 'alert',
     })
-  },
-)
+  } else if (!wasOnline || previous.activity !== 'ABNORMAL' || previous.area !== area) {
+    showToast(`Peringatan: aktivitas abnormal terdeteksi di ${area || 'area yang tidak diketahui'}.`, {
+      duration: 10_000, tone: 'alert',
+    })
+  }
+})
 
 onMounted(async () => {
   window.addEventListener('vistra:unauthorized', handleUnauthorized)
@@ -1211,16 +1205,17 @@ onBeforeUnmount(() => {
     <Transition name="toast">
       <div
         v-if="toast"
-        class="fixed right-4 top-4 z-[60] flex max-w-[calc(100vw-2rem)] items-start gap-3 rounded-2xl border border-red-200 bg-white p-4 text-sm text-[#62494d] shadow-soft dark:border-red-950 dark:bg-[#51171d] dark:text-[#fff7f7] sm:max-w-sm"
-        role="alert"
+        class="fixed right-4 top-4 z-[60] flex max-w-[calc(100vw-2rem)] items-start gap-3 rounded-2xl border p-4 text-sm shadow-soft sm:max-w-sm"
+        :class="statusSurface[toast.tone]"
+        :role="toast.tone === 'alert' ? 'alert' : 'status'"
       >
-        <AlertCircle :size="18" class="mt-0.5 shrink-0 text-red-500" />
-        <span class="min-w-0 flex-1">{{ toast }}</span>
+        <component :is="toast.tone === 'alert' ? AlertCircle : Info" :size="18" class="mt-0.5 shrink-0" aria-hidden="true" />
+        <span class="min-w-0 flex-1">{{ toast.message }}</span>
         <button
           type="button"
-          class="text-muted hover:text-copy dark:hover:text-white"
+          class="opacity-75 hover:opacity-100"
           aria-label="Tutup notifikasi"
-          @click="toast = ''"
+          @click="toast = null"
         >
           <X :size="16" />
         </button>

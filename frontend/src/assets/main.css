@@ -6,6 +6,30 @@
   .dashboard-card {
     @apply min-w-0 rounded-[18px] border border-line bg-white shadow-panel dark:border-[#6f2932] dark:bg-[#431218];
   }
+
+  .monitoring-shell {
+    @apply flex h-[100dvh] overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100;
+  }
+
+  .monitoring-header {
+    @apply sticky top-0 z-20 flex h-[68px] items-center border-b border-slate-200 bg-white/95 px-3 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/95 sm:px-6 lg:px-8;
+  }
+
+  .monitoring-card {
+    @apply min-w-0 rounded-[18px] border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900;
+  }
+
+  .monitoring-muted {
+    @apply text-slate-600 dark:text-slate-400;
+  }
+
+  .monitoring-control {
+    @apply border border-slate-200 bg-white text-slate-700 outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200;
+  }
+
+  .monitoring-primary {
+    @apply bg-sky-700 text-white transition hover:bg-sky-800 focus-visible:ring-2 focus-visible:ring-sky-500/50 disabled:opacity-50;
+  }
 }
 
 :root {

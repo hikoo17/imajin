@@ -1,5 +1,6 @@
 <script setup>
 import { Menu } from '@lucide/vue'
+import imajinLogo from '@imajin-logo'
 
 defineProps({
   appName: {
@@ -15,12 +16,12 @@ defineEmits(['open-sidebar'])
   <div class="flex min-w-0 items-center gap-2 lg:hidden">
     <button
       type="button"
-      class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted transition hover:bg-brand-50 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:text-[#dac1c4] dark:hover:bg-brand-600/10 dark:hover:text-[#fbd1d5]"
+      class="monitoring-muted inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-sky-500/50 dark:hover:bg-slate-800"
       :aria-label="`Open navigation — ${appName}`"
       @click="$emit('open-sidebar')"
     >
       <Menu :size="21" :stroke-width="1.9" aria-hidden="true" />
     </button>
-    <img src="/imajin-logo.png" :alt="`${appName} logo`" class="h-auto w-[88px] max-w-full object-contain" />
+    <img :src="imajinLogo" :alt="`${appName} logo`" class="h-auto w-[88px] max-w-full object-contain" />
   </div>
 </template>

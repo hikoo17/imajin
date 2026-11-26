@@ -4,6 +4,7 @@ import {
   AlertCircle,
   BellRing,
   CheckCircle2,
+  HelpCircle,
   Lightbulb,
   LoaderCircle,
   MapPin,
@@ -17,6 +18,7 @@ import {
 import ChatSidebar from '../components/ChatSidebar.vue'
 import AccountMenu from '../components/AccountMenu.vue'
 import MobileBrandMark from '../components/MobileBrandMark.vue'
+import { iotReading, statusDot, statusSurface, statusText } from '../utils/monitoringStatus'
 
 const props = defineProps({
   conversations: { type: Array, default: () => [] },
@@ -54,73 +56,58 @@ defineEmits([
 ])
 
 const connection = computed(() => {
+  if (props.deviceOnline) return { label: 'Online', tone: 'normal', icon: Wifi }
   if (props.status.connection === 'offline') {
-    return { label: 'Offline', tone: 'red', icon: WifiOff }
+    return { label: 'Perangkat offline', tone: 'neutral', icon: WifiOff }
   }
-  if (props.status.mqtt_connection !== 'connected') {
-    const label = props.status.mqtt_connection === 'connecting' ? 'Menghubungkan' : 'Status tidak tersedia'
-    return { label, tone: 'amber', icon: WifiOff }
+  if (props.socketState === 'connecting' || props.status.mqtt_connection === 'connecting') {
+    return { label: 'Menghubungkan', tone: 'neutral', icon: WifiOff }
   }
-  if (props.status.connection === 'online') {
-    return { label: 'Online', tone: 'green', icon: Wifi }
-  }
-  return { label: 'Menunggu status', tone: 'zinc', icon: Wifi }
+  return { label: 'Status koneksi belum tersedia', tone: 'neutral', icon: WifiOff }
 })
 
 const lastUpdated = computed(() => {
-  if (!props.status.last_updated) return 'Belum ada status'
+  if (!props.status.last_updated) return ''
   const date = new Date(props.status.last_updated)
-  if (Number.isNaN(date.getTime())) return 'Belum ada status'
+  if (Number.isNaN(date.getTime())) return ''
   return new Intl.DateTimeFormat('id-ID', {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date)
 })
 
-const securityEvent = computed(() => props.status.security_event || null)
-const isInitialNormalSecurityState = computed(
-  () =>
-    securityEvent.value?.activity === 'NORMAL' &&
-    securityEvent.value?.action === 'STATE' &&
-    securityEvent.value?.active_incidents === 0,
-)
-const effectiveActivity = computed(
-  () => securityEvent.value?.activity || props.status.activity,
-)
-const areaLabel = computed(
-  () => securityEvent.value?.area || props.status.area || 'Area belum diketahui',
-)
+const reading = computed(() => iotReading(props.status))
+const securityEvent = computed(() => reading.value.event)
 
 const activity = computed(() => {
-  if (effectiveActivity.value === 'ABNORMAL') {
+  if (props.deviceOnline && reading.value.activity === 'ABNORMAL') {
     return {
       label: 'ABNORMAL',
-      title: 'Aktivitas mencurigakan terdeteksi',
+      title: 'Aktivitas abnormal terdeteksi',
       description:
         securityEvent.value?.message ||
-        `Peringatan aktif di ${areaLabel.value}. LED merah dan buzzer telah dinyalakan.`,
-      tone: 'red',
+        'Perangkat melaporkan aktivitas abnormal dan alarm aktif.',
+      tone: 'alert',
       icon: BellRing,
     }
   }
-  if (effectiveActivity.value === 'NORMAL') {
+  if (props.deviceOnline && reading.value.activity === 'NORMAL') {
     return {
       label: 'NORMAL',
       title: 'Area dalam kondisi normal',
-      description: isInitialNormalSecurityState.value
-        ? ''
-        : securityEvent.value?.message ||
-          `${areaLabel.value} terpantau aman. LED hijau sedang menyala.`,
-      tone: 'green',
+      description: 'Perangkat tidak melaporkan alarm aktif.',
+      tone: 'normal',
       icon: CheckCircle2,
     }
   }
   return {
-    label: 'MENUNGGU',
+    label: 'BELUM DIKETAHUI',
     title: 'Status aktivitas belum tersedia',
-    description: 'Menunggu status NORMAL atau ABNORMAL dari ESP8266.',
-    tone: 'amber',
-    icon: AlertCircle,
+    description: reading.value.activity === 'ABNORMAL'
+      ? 'Status terakhir: ABNORMAL. Belum ada konfirmasi alarm sudah berakhir.'
+      : 'Menunggu status terbaru dari perangkat. Kondisi saat ini belum bisa dipastikan.',
+    tone: 'neutral',
+    icon: HelpCircle,
   }
 })
 
@@ -130,8 +117,8 @@ const outputs = computed(() => [
     label: 'LED merah',
     description: 'Indikator aktivitas abnormal',
     pin: 'D4',
-    state: props.status.red_led,
-    tone: 'red',
+    state: props.deviceOnline ? props.status.red_led : 'UNKNOWN',
+    tone: 'alert',
     icon: Lightbulb,
   },
   {
@@ -139,8 +126,8 @@ const outputs = computed(() => [
     label: 'LED hijau',
     description: 'Indikator aktivitas normal',
     pin: 'D8',
-    state: props.status.green_led,
-    tone: 'green',
+    state: props.deviceOnline ? props.status.green_led : 'UNKNOWN',
+    tone: 'normal',
     icon: Lightbulb,
   },
   {
@@ -148,8 +135,8 @@ const outputs = computed(() => [
     label: 'Buzzer',
     description: 'Alarm suara aktivitas abnormal',
     pin: 'D5',
-    state: props.status.buzzer,
-    tone: 'red',
+    state: props.deviceOnline ? props.status.buzzer : 'UNKNOWN',
+    tone: 'alert',
     icon: Volume2,
   },
 ])
@@ -157,12 +144,12 @@ const outputs = computed(() => [
 </script>
 
 <template>
-  <div class="flex h-[100dvh] overflow-hidden bg-canvas text-copy dark:bg-[#341419] dark:text-[#fff7f7]">
+  <div class="monitoring-shell">
     <Transition name="fade">
       <button
         v-if="mobileSidebarOpen"
         type="button"
-        class="fixed inset-0 z-40 bg-[#3d1015]/35 backdrop-blur-[1px] lg:hidden"
+        class="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-[1px] lg:hidden"
         aria-label="Tutup navigasi"
         @click="$emit('close-sidebar')"
       />
@@ -192,17 +179,17 @@ const outputs = computed(() => [
       @logout="$emit('logout')"
     />
 
-    <main class="min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-canvas dark:bg-[#341419]">
-      <header class="sticky top-0 z-20 flex h-[68px] items-center justify-end border-b border-line bg-white/95 px-3 backdrop-blur-xl dark:border-[#64252d] dark:bg-[#2b0b0f]/95 sm:px-6 lg:px-8">
+    <main class="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+      <header class="monitoring-header justify-end">
         <MobileBrandMark :app-name="appName" class="mr-auto" @open-sidebar="$emit('open-sidebar')" />
         <div class="hidden min-w-0 flex-1 lg:block">
-          <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-accent-300">Infrastructure</p>
-          <h1 class="mt-0.5 text-sm font-semibold text-copy dark:text-[#fff7f7]">IoT Monitoring</h1>
+          <p class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.14em]">Infrastructure</p>
+          <h1 class="mt-0.5 text-sm font-semibold">IoT Monitoring</h1>
         </div>
         <AccountMenu :user="currentUser" @manage-users="$emit('open-users')" @logout="$emit('logout')" />
         <button
           type="button"
-          class="ml-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-brand-50 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:text-[#dac1c4] dark:hover:bg-brand-600/10 dark:hover:text-[#fbd1d5]"
+          class="monitoring-muted ml-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-sky-500/50 dark:hover:bg-slate-800"
           :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'"
           :title="theme === 'dark' ? 'Light mode' : 'Dark mode'"
           @click="$emit('toggle-theme')"
@@ -215,15 +202,16 @@ const outputs = computed(() => [
       <div class="mx-auto w-full max-w-7xl px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-5 sm:px-7 lg:px-8 lg:pb-8 lg:pt-6">
         <section>
           <div class="min-w-0">
-            <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-700 dark:text-accent-300">Infrastructure</p>
-            <h2 class="mt-1 text-xl font-semibold tracking-[-0.025em] text-copy dark:text-[#fff8f8]">IoT Monitoring</h2>
-            <p class="mt-1 text-xs text-muted dark:text-[#d8bfc2]">Status perangkat, output fisik, dan event keamanan secara real-time.</p>
+            <p class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.16em]">Infrastructure</p>
+            <h2 class="mt-1 text-xl font-semibold tracking-[-0.025em]">IoT Monitoring</h2>
+            <p class="monitoring-muted mt-1 text-xs">Status perangkat, output fisik, dan event keamanan secara real-time.</p>
           </div>
         </section>
 
         <div
           v-if="error"
-          class="mt-4 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-950 dark:bg-red-950/30 dark:text-red-300"
+          class="mt-4 flex items-start gap-3 rounded-xl border px-4 py-3 text-sm"
+          :class="statusSurface.warning"
           role="alert"
         >
           <AlertCircle :size="17" class="mt-0.5 shrink-0" />
@@ -233,22 +221,17 @@ const outputs = computed(() => [
 
         <div class="mt-4">
           <section
-            class="dashboard-card p-4"
+            class="monitoring-card p-4"
             aria-labelledby="iot-security-heading"
           >
-            <div class="flex items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-accent-300">Live device</p>
-                <h3 id="iot-security-heading" class="mt-0.5 text-sm font-semibold text-copy dark:text-[#fff7f7]">IoT & security</h3>
+                <p class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.14em]">Live device</p>
+                <h3 id="iot-security-heading" class="mt-0.5 text-sm font-semibold">IoT & security</h3>
               </div>
               <span
                 class="inline-flex items-center gap-1.5 text-[10px] font-semibold"
-                :class="{
-                  'text-brand-700 dark:text-brand-200': connection.tone === 'green',
-                  'text-red-700 dark:text-red-400': connection.tone === 'red',
-                  'text-amber-700 dark:text-amber-400': connection.tone === 'amber',
-                  'text-muted dark:text-[#d8bfc2]': connection.tone === 'zinc',
-                }"
+                :class="statusText[connection.tone]"
               >
                 <component :is="connection.icon" :size="13" />
                 {{ connection.label }}
@@ -257,99 +240,88 @@ const outputs = computed(() => [
 
             <div
               class="mt-3 rounded-xl border p-3"
-              :class="{
-                'border-red-200 bg-red-50 text-red-950 dark:border-red-900 dark:bg-red-950/25 dark:text-red-100': activity.tone === 'red',
-                'border-[#f8e2e5] bg-brand-50 text-[#7d222c] dark:border-brand-600/20 dark:bg-brand-600/10 dark:text-[#fff0f2]': activity.tone === 'green',
-                'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/25 dark:text-amber-100': activity.tone === 'amber',
-              }"
-              :role="activity.tone === 'red' ? 'alert' : 'status'"
-              aria-live="assertive"
+              :class="statusSurface[activity.tone]"
+              :role="activity.tone === 'alert' ? 'alert' : 'status'"
             >
               <div class="flex items-start gap-3">
                 <span
-                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
-                  :class="activity.tone === 'red' ? 'bg-red-600 text-white' : activity.tone === 'green' ? 'bg-brand-600 text-white' : 'bg-amber-500 text-white'"
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-current/20"
                 >
                   <component :is="activity.icon" :size="18" />
                 </span>
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2">
                     <span class="text-[9px] font-bold tracking-[0.15em]">{{ activity.label }}</span>
-                    <span v-if="activity.tone === 'red'" class="h-1.5 w-1.5 animate-pulse rounded-full bg-red-600" />
+                    <span v-if="activity.tone === 'alert'" class="h-1.5 w-1.5 rounded-full motion-safe:animate-pulse" :class="statusDot.alert" aria-hidden="true" />
                   </div>
                   <p class="mt-0.5 text-sm font-semibold leading-5">{{ activity.title }}</p>
                   <p v-if="activity.description" class="mt-0.5 text-[11px] leading-4 opacity-80">{{ activity.description }}</p>
                 </div>
               </div>
-              <div class="mt-2 flex items-center gap-1.5 border-t border-current/10 pt-2 text-[10px] font-medium">
+              <div v-if="reading.area && activity.tone !== 'neutral'" class="mt-2 flex items-center gap-1.5 border-t border-current/10 pt-2 text-[10px] font-medium">
                 <MapPin :size="12" />
-                <span class="truncate">{{ areaLabel }}</span>
+                <span class="truncate">{{ reading.area }}</span>
               </div>
             </div>
 
-            <div class="mt-3 grid grid-cols-3 overflow-hidden rounded-xl border border-line dark:border-[#6f2932]" aria-label="Status output perangkat">
+            <div class="mt-3 grid grid-cols-3 divide-x divide-slate-200 overflow-hidden rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800" aria-label="Status output perangkat">
               <div
-                v-for="(output, index) in outputs"
+                v-for="output in outputs"
                 :key="output.key"
                 class="min-w-0 p-2.5"
-                :class="index ? 'border-l border-line dark:border-[#6f2932]' : ''"
               >
                 <div class="flex items-center justify-between gap-1">
                   <component
                     :is="output.icon"
                     :size="15"
-                    :class="output.state === 'ON' && output.tone === 'red' ? 'text-red-600' : output.state === 'ON' && output.tone === 'green' ? 'text-brand-600' : 'text-muted'"
+                    :class="statusText[output.state === 'ON' ? output.tone : 'neutral']"
                   />
-                  <span class="font-mono text-[8px] text-muted dark:text-[#d8bfc2]">{{ output.pin }}</span>
+                  <span class="monitoring-muted font-mono text-[8px]">{{ output.pin }}</span>
                 </div>
-                <p class="mt-2 truncate text-[9px] font-medium text-muted dark:text-[#d8bfc2]" :title="output.description">{{ output.label }}</p>
-                <p class="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold text-copy dark:text-[#fff7f7]">
+                <p class="monitoring-muted mt-2 truncate text-[9px] font-medium" :title="output.description">{{ output.label }}</p>
+                <p class="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold">
                   <span
                     class="h-1.5 w-1.5 rounded-full"
-                    :class="{
-                      'bg-red-500': output.state === 'ON' && output.tone === 'red',
-                      'bg-brand-600': output.state === 'ON' && output.tone === 'green',
-                      'bg-[#cbb7ba]': output.state === 'OFF',
-                      'bg-amber-500': !['ON', 'OFF'].includes(output.state),
-                    }"
+                    :class="statusDot[output.state === 'ON' ? output.tone : 'neutral']"
                   />
                   {{ ['ON', 'OFF'].includes(output.state) ? output.state : 'N/A' }}
                 </p>
               </div>
             </div>
+            <p v-if="lastUpdated" class="monitoring-muted mt-2 text-[10px]">Pembaruan terakhir perangkat: {{ lastUpdated }}</p>
 
-            <div v-if="securityEvent" class="mt-3 grid grid-cols-3 overflow-hidden rounded-xl border border-line dark:border-[#6f2932]">
+            <div v-if="securityEvent && activity.tone === 'alert'" class="mt-3 grid grid-cols-3 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
               <div class="min-w-0 p-2.5">
-                <p class="text-[9px] font-medium text-muted dark:text-[#d8bfc2]">Sumber</p>
-                <p class="mt-0.5 truncate text-[10px] font-semibold text-copy dark:text-[#fff7f7]" :title="securityEvent.source">
+                <p class="monitoring-muted text-[9px] font-medium">Sumber</p>
+                <p class="mt-0.5 truncate text-[10px] font-semibold" :title="securityEvent.source">
                   {{ securityEvent.source }}
                 </p>
               </div>
-              <div class="min-w-0 border-l border-line p-2.5 dark:border-[#6f2932]">
-                <p class="text-[9px] font-medium text-muted dark:text-[#d8bfc2]">Event</p>
-                <p class="mt-0.5 truncate text-[10px] font-semibold text-copy dark:text-[#fff7f7]" :title="securityEvent.event_type">
+              <div class="min-w-0 border-l border-slate-200 p-2.5 dark:border-slate-800">
+                <p class="monitoring-muted text-[9px] font-medium">Event terkait terakhir</p>
+                <p class="mt-0.5 truncate text-[10px] font-semibold" :title="securityEvent.event_type">
                   {{ securityEvent.event_type }}
                 </p>
               </div>
-              <div class="min-w-0 border-l border-line p-2.5 dark:border-[#6f2932]">
-                <p class="text-[9px] font-medium text-muted dark:text-[#d8bfc2]">Severity</p>
-                <p class="mt-0.5 truncate text-[10px] font-semibold uppercase text-copy dark:text-[#fff7f7]">
+              <div class="min-w-0 border-l border-slate-200 p-2.5 dark:border-slate-800">
+                <p class="monitoring-muted text-[9px] font-medium">Severity</p>
+                <p class="mt-0.5 truncate text-[10px] font-semibold uppercase">
                   {{ securityEvent.severity }}
                 </p>
               </div>
-              <div v-if="securityEvent.source_ip" class="col-span-3 min-w-0 border-t border-line p-2.5 dark:border-[#6f2932]">
-                <p class="text-[9px] font-medium text-muted dark:text-[#d8bfc2]">IP sumber</p>
-                <p class="mt-0.5 truncate font-mono text-[10px] font-semibold text-copy dark:text-[#fff7f7]">
+              <div v-if="securityEvent.source_ip" class="col-span-3 min-w-0 border-t border-slate-200 p-2.5 dark:border-slate-800">
+                <p class="monitoring-muted text-[9px] font-medium">IP sumber</p>
+                <p class="mt-0.5 truncate font-mono text-[10px] font-semibold">
                   {{ securityEvent.source_ip }}
                 </p>
               </div>
             </div>
 
             <button
-              v-if="activity.tone === 'red' && currentUser?.role === 'admin'"
+              v-if="reading.activity === 'ABNORMAL' && currentUser?.role === 'admin'"
               type="button"
               :disabled="resetPending"
-              class="mt-3 inline-flex h-8 items-center gap-2 rounded-lg border border-red-300 bg-white px-3 text-[10px] font-semibold text-red-800 transition hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-400 disabled:cursor-wait disabled:opacity-60 dark:border-red-800 dark:bg-red-950/40 dark:text-red-100"
+              class="monitoring-control mt-3 inline-flex h-8 items-center gap-2 rounded-lg px-3 text-[10px] font-semibold transition hover:bg-slate-100 disabled:cursor-wait disabled:opacity-60 dark:hover:bg-slate-800"
               @click="$emit('reset-demo')"
             >
               <LoaderCircle v-if="resetPending" :size="12" class="animate-spin" />

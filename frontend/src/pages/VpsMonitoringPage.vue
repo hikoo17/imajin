@@ -8,6 +8,7 @@ import {
   Cpu,
   Database,
   HardDrive,
+  HelpCircle,
   MemoryStick,
   Moon,
   Network,
@@ -22,8 +23,9 @@ import ChatSidebar from '../components/ChatSidebar.vue'
 import MobileBrandMark from '../components/MobileBrandMark.vue'
 import VpsMetricsChart from '../components/VpsMetricsChart.vue'
 import { getVpsMetricsHistory, getVpsOverview } from '../services/api'
+import { resourceHealth, statusDot, statusSurface, statusText } from '../utils/monitoringStatus'
 
-const props = defineProps({
+defineProps({
   conversations: { type: Array, default: () => [] },
   activeId: { type: String, default: null },
   appName: { type: String, default: 'IMAJIN' },
@@ -63,9 +65,12 @@ const overview = ref(null)
 const history = ref({ samples: [], bucket_seconds: 300, aggregated: false })
 const overviewLoading = ref(true)
 const historyLoading = ref(true)
-const error = ref('')
+const overviewError = ref('')
+const historyError = ref('')
+const error = computed(() => overviewError.value || historyError.value)
 let refreshTimer = null
 let historyRequest = 0
+let overviewRequest = 0
 
 const latest = computed(() => overview.value?.latest || null)
 const host = computed(() => overview.value?.host || {})
@@ -75,20 +80,21 @@ const selectedPeriod = computed(
 )
 
 const availability = computed(() => {
-  const value = overview.value?.availability || 'unknown'
-  if (value === 'online') return { label: 'Collector online', tone: 'green', icon: Wifi }
-  if (value === 'stale') return { label: 'Data kedaluwarsa', tone: 'amber', icon: WifiOff }
-  return { label: 'Belum ada data', tone: 'zinc', icon: WifiOff }
+  if (overview.value?.availability === 'online') return { label: 'Collector online', tone: 'normal', icon: Wifi }
+  if (overview.value?.availability === 'stale') return { label: 'Data kedaluwarsa', tone: 'warning', icon: WifiOff }
+  return { label: 'Belum ada data terbaru', tone: 'neutral', icon: WifiOff }
 })
 
-const healthLabel = computed(() => ({
-  healthy: 'Sehat',
-  degraded: 'Perlu perhatian',
-  critical: 'Kritis',
-  unknown: 'Belum diketahui',
-}[health.value.status] || 'Belum diketahui'))
+const healthMeta = computed(() => resourceHealth(health.value.status, overview.value?.availability))
+
+function interfaceTone(status) {
+  if (availability.value.tone !== 'normal') return 'neutral'
+  if (status === 'up') return 'normal'
+  return status === 'down' ? 'warning' : 'neutral'
+}
 
 function formatBytes(value, { rate = false } = {}) {
+  if (value == null) return '—'
   const numeric = Number(value)
   if (!Number.isFinite(numeric)) return '—'
   const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
@@ -103,11 +109,13 @@ function formatBytes(value, { rate = false } = {}) {
 }
 
 function formatPercent(value) {
+  if (value == null) return '—'
   const numeric = Number(value)
   return Number.isFinite(numeric) ? `${numeric.toFixed(1)}%` : '—'
 }
 
 function formatUptime(value) {
+  if (value == null) return '—'
   const seconds = Number(value)
   if (!Number.isFinite(seconds)) return '—'
   const days = Math.floor(seconds / 86400)
@@ -173,14 +181,19 @@ const metricCards = computed(() => [
 ])
 
 async function loadOverview({ quiet = false } = {}) {
+  const request = ++overviewRequest
   if (!quiet) overviewLoading.value = true
   try {
-    overview.value = await getVpsOverview()
-    error.value = ''
+    const data = await getVpsOverview()
+    if (request !== overviewRequest) return
+    overview.value = data
+    overviewError.value = ''
   } catch (requestError) {
-    error.value = requestError.message || 'Data VPS tidak dapat dimuat.'
+    if (request !== overviewRequest) return
+    overview.value = null
+    overviewError.value = requestError.message || 'Data VPS tidak dapat dimuat.'
   } finally {
-    overviewLoading.value = false
+    if (request === overviewRequest) overviewLoading.value = false
   }
 }
 
@@ -192,10 +205,10 @@ async function loadHistory() {
     const response = await getVpsMetricsHistory(period.value)
     if (requestId !== historyRequest) return
     history.value = response
-    error.value = ''
+    historyError.value = ''
   } catch (requestError) {
     if (requestId !== historyRequest) return
-    error.value = requestError.message || 'Riwayat VPS tidak dapat dimuat.'
+    historyError.value = requestError.message || 'Riwayat VPS tidak dapat dimuat.'
   } finally {
     if (requestId === historyRequest) historyLoading.value = false
   }
@@ -203,6 +216,11 @@ async function loadHistory() {
 
 async function refresh() {
   await Promise.all([loadOverview(), loadHistory()])
+}
+
+function dismissError() {
+  overviewError.value = ''
+  historyError.value = ''
 }
 
 watch(period, loadHistory)
@@ -216,12 +234,12 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
 </script>
 
 <template>
-  <div class="flex h-[100dvh] overflow-hidden bg-canvas text-copy dark:bg-[#341419] dark:text-[#fff7f7]">
+  <div class="monitoring-shell">
     <Transition name="fade">
       <button
         v-if="mobileSidebarOpen"
         type="button"
-        class="fixed inset-0 z-40 bg-[#3d1015]/35 backdrop-blur-[1px] lg:hidden"
+        class="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-[1px] lg:hidden"
         aria-label="Tutup navigasi"
         @click="$emit('close-sidebar')"
       />
@@ -253,16 +271,16 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
     />
 
     <main class="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
-      <header class="sticky top-0 z-20 flex h-[68px] items-center border-b border-line bg-white/95 px-3 backdrop-blur-xl dark:border-[#64252d] dark:bg-[#2b0b0f]/95 sm:px-6 lg:px-8">
+      <header class="monitoring-header">
         <MobileBrandMark :app-name="appName" class="mr-auto" @open-sidebar="$emit('open-sidebar')" />
         <div class="hidden min-w-0 flex-1 lg:block">
-          <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-accent-300">Infrastructure</p>
+          <p class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.14em]">Infrastructure</p>
           <h1 class="mt-0.5 text-sm font-semibold">VPS Monitoring</h1>
         </div>
         <AccountMenu :user="currentUser" @manage-users="$emit('open-users')" @logout="$emit('logout')" />
         <button
           type="button"
-          class="ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-brand-50 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600/30 dark:text-[#dac1c4] dark:hover:bg-brand-600/10 dark:hover:text-[#fbd1d5]"
+          class="monitoring-muted ml-2 inline-flex h-9 w-9 items-center justify-center rounded-lg transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-sky-500/50 dark:hover:bg-slate-800"
           :aria-label="theme === 'dark' ? 'Use light mode' : 'Use dark mode'"
           @click="$emit('toggle-theme')"
         >
@@ -274,27 +292,23 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
       <div class="mx-auto w-full max-w-7xl px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-5 sm:px-7 lg:px-8 lg:pb-10 lg:pt-6">
         <section class="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-700 dark:text-accent-300">Server operations</p>
+            <p class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.16em]">Server operations</p>
             <h2 class="mt-1 text-xl font-semibold tracking-[-0.025em]">{{ host.hostname || 'VPS belum teridentifikasi' }}</h2>
-            <p class="mt-1 text-xs text-muted dark:text-[#d8bfc2]">
+            <p class="monitoring-muted mt-1 text-xs">
               {{ host.ip_address || 'IP belum tersedia' }} · terakhir diterima {{ formatDate(overview?.last_seen_at) }}
             </p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span
               class="inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-[11px] font-semibold"
-              :class="{
-                'border-brand-100 bg-brand-50 text-brand-700 dark:border-brand-600/20 dark:bg-brand-600/10 dark:text-brand-200': availability.tone === 'green',
-                'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300': availability.tone === 'amber',
-                'border-line bg-white text-muted dark:border-[#83343e] dark:bg-[#431218] dark:text-[#dfc7ca]': availability.tone === 'zinc',
-              }"
+              :class="statusSurface[availability.tone]"
             >
               <component :is="availability.icon" :size="14" />{{ availability.label }}
             </span>
             <button
               type="button"
               :disabled="overviewLoading || historyLoading"
-              class="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-white px-3 text-[11px] font-semibold text-muted transition hover:bg-brand-50 hover:text-brand-700 disabled:opacity-50 dark:border-[#83343e] dark:bg-[#431218] dark:text-[#dfc7ca]"
+              class="monitoring-control inline-flex h-9 items-center gap-2 rounded-xl px-3 text-[11px] font-semibold transition hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-slate-800"
               @click="refresh"
             >
               <RefreshCw :size="13" :class="overviewLoading || historyLoading ? 'animate-spin' : ''" /> Refresh
@@ -302,74 +316,72 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
           </div>
         </section>
 
-        <div v-if="error" class="mt-4 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-950 dark:bg-red-950/30 dark:text-red-300" role="alert">
+        <div v-if="error" class="mt-4 flex items-start gap-3 rounded-xl border px-4 py-3 text-sm" :class="statusSurface.warning" role="alert">
           <AlertCircle :size="17" class="mt-0.5 shrink-0" />
           <span class="min-w-0 flex-1">{{ error }}</span>
-          <button type="button" class="text-xs font-medium underline" @click="error = ''">Tutup</button>
+          <button type="button" class="text-xs font-medium underline" @click="dismissError">Tutup</button>
         </div>
 
         <section class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <article class="dashboard-card p-4 sm:p-5">
+          <article class="monitoring-card p-4 sm:p-5">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted dark:text-[#d8bfc2]">Host profile</p>
+                <p class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.14em]">Host profile</p>
                 <p class="mt-1 text-sm font-semibold">{{ host.os_name || 'OS belum tersedia' }} {{ host.os_version || '' }}</p>
               </div>
-              <Server :size="19" class="text-brand-600" />
+              <Server :size="19" class="monitoring-muted" />
             </div>
             <dl class="mt-4 grid gap-3 text-xs sm:grid-cols-3">
-              <div><dt class="text-muted dark:text-[#d8bfc2]">Kernel</dt><dd class="mt-1 truncate font-medium" :title="host.kernel_version">{{ host.kernel_version || '—' }}</dd></div>
-              <div><dt class="text-muted dark:text-[#d8bfc2]">Arsitektur</dt><dd class="mt-1 font-medium">{{ host.architecture || '—' }}</dd></div>
-              <div><dt class="text-muted dark:text-[#d8bfc2]">Source ID</dt><dd class="mt-1 font-mono font-medium">{{ overview?.source_id || '—' }}</dd></div>
+              <div><dt class="monitoring-muted">Kernel</dt><dd class="mt-1 truncate font-medium" :title="host.kernel_version">{{ host.kernel_version || '—' }}</dd></div>
+              <div><dt class="monitoring-muted">Arsitektur</dt><dd class="mt-1 font-medium">{{ host.architecture || '—' }}</dd></div>
+              <div><dt class="monitoring-muted">Source ID</dt><dd class="mt-1 font-mono font-medium">{{ overview?.source_id || '—' }}</dd></div>
             </dl>
           </article>
 
           <article
-            class="rounded-[18px] border p-4 shadow-panel sm:p-5"
-            :class="{
-              'border-brand-100 bg-brand-50 dark:border-brand-600/20 dark:bg-brand-600/10': health.status === 'healthy',
-              'border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/25': health.status === 'degraded',
-              'border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/25': health.status === 'critical',
-              'border-line bg-white dark:border-[#6f2932] dark:bg-[#431218]': health.status === 'unknown',
-            }"
+            class="rounded-[18px] border p-4 shadow-sm sm:p-5"
+            :class="statusSurface[healthMeta.tone]"
           >
             <div class="flex items-start justify-between gap-3">
               <div>
-                <p class="text-[10px] font-semibold uppercase tracking-[0.14em] opacity-65">Server health</p>
-                <p class="mt-1 text-lg font-semibold">{{ healthLabel }}</p>
+                <p class="text-[10px] font-semibold uppercase tracking-[0.14em]">Server health</p>
+                <p class="mt-1 text-lg font-semibold">{{ healthMeta.label }}</p>
               </div>
-              <div v-if="health.score !== null" class="text-right"><p class="text-2xl font-semibold">{{ health.score }}</p><p class="text-[9px] opacity-60">/ 100</p></div>
-              <CheckCircle2 v-else-if="health.status === 'healthy'" :size="22" />
+              <div v-if="healthMeta.tone !== 'neutral' && health.score != null" class="text-right"><p class="text-2xl font-semibold">{{ health.score }}</p><p class="text-[9px]">/ 100</p></div>
+              <CheckCircle2 v-else-if="healthMeta.tone === 'normal'" :size="22" />
+              <HelpCircle v-else-if="healthMeta.tone === 'neutral'" :size="22" />
               <AlertCircle v-else :size="22" />
             </div>
-            <p v-if="!health.reasons.length" class="mt-3 text-xs leading-5 opacity-70">Semua aturan CPU, RAM, disk, swap, dan load berada di bawah ambang.</p>
-            <ul v-else class="mt-3 space-y-1.5 text-[11px] leading-4 opacity-80">
+            <ul v-if="health.reasons.length" class="mt-3 space-y-1.5 text-[11px] leading-4">
               <li v-for="reason in health.reasons.slice(0, 3)" :key="reason.code">• {{ reason.message }}</li>
             </ul>
+            <p v-else-if="healthMeta.tone === 'normal'" class="mt-3 text-xs leading-5">Semua aturan CPU, RAM, disk, swap, dan load berada di bawah ambang.</p>
+            <p v-else-if="healthMeta.tone === 'neutral'" class="mt-3 text-xs leading-5">Kondisi VPS belum bisa dipastikan tanpa data terbaru.</p>
           </article>
         </section>
 
         <section class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label="Metrik VPS terbaru">
-          <article v-for="metric in metricCards" :key="metric.key" class="dashboard-card p-3.5">
+          <article v-for="metric in metricCards" :key="metric.key" class="monitoring-card p-3.5">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted dark:text-[#d8bfc2]">{{ metric.label }}</span>
-              <component :is="metric.icon" :size="15" class="text-brand-600 dark:text-brand-200" />
+              <span class="monitoring-muted text-[10px] font-semibold uppercase tracking-[0.12em]">{{ metric.label }}</span>
+              <component :is="metric.icon" :size="15" class="monitoring-muted" />
             </div>
             <p class="mt-2 text-xl font-semibold tracking-[-0.025em]">{{ metric.value }}</p>
-            <p class="mt-1 truncate text-[10px] text-muted dark:text-[#d8bfc2]" :title="metric.detail">{{ metric.detail }}</p>
+            <p class="monitoring-muted mt-1 truncate text-[10px]" :title="metric.detail">{{ metric.detail }}</p>
           </article>
         </section>
 
         <section class="mt-4">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <div><h3 class="text-sm font-semibold">Resource analytics</h3><p class="mt-0.5 text-[10px] text-muted dark:text-[#d8bfc2]">Nilai hanya berasal dari sampel collector yang tervalidasi.</p></div>
-            <div class="flex rounded-xl border border-line bg-white p-1 dark:border-[#83343e] dark:bg-[#431218]" aria-label="Rentang waktu">
+            <div><h3 class="text-sm font-semibold">Resource analytics</h3><p class="monitoring-muted mt-0.5 text-[10px]">Nilai hanya berasal dari sampel collector yang tervalidasi.</p></div>
+            <div class="flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900" aria-label="Rentang waktu">
               <button
                 v-for="item in periods"
                 :key="item.value"
                 type="button"
                 class="rounded-lg px-2.5 py-1.5 text-[10px] font-semibold transition sm:px-3"
-                :class="period === item.value ? 'bg-brand-600 text-white shadow-sm' : 'text-muted hover:text-copy dark:text-[#d8bfc2] dark:hover:text-white'"
+                :class="period === item.value ? 'monitoring-primary' : 'monitoring-muted hover:bg-slate-100 dark:hover:bg-slate-800'"
+                :aria-pressed="period === item.value"
                 @click="period = item.value"
               >{{ item.short }}</button>
             </div>
@@ -382,38 +394,41 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
           />
         </section>
 
-        <section v-if="latest?.cpu_per_core_percent?.length" class="dashboard-card mt-4 p-4 sm:p-5">
-          <div class="flex items-center gap-2"><Cpu :size="16" class="text-brand-600" /><h3 class="text-sm font-semibold">Utilisasi per core</h3></div>
+        <section v-if="latest?.cpu_per_core_percent?.length" class="monitoring-card mt-4 p-4 sm:p-5">
+          <div class="flex items-center gap-2"><Cpu :size="16" class="monitoring-muted" /><h3 class="text-sm font-semibold">Utilisasi per core</h3></div>
           <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div v-for="(value, index) in latest.cpu_per_core_percent" :key="index" class="rounded-xl border border-line p-3 dark:border-[#752c35]">
-              <div class="flex justify-between text-[11px]"><span class="text-muted dark:text-[#d8bfc2]">Core {{ index }}</span><strong>{{ formatPercent(value) }}</strong></div>
-              <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-[#f9eff1] dark:bg-[#6a2730]"><span class="block h-full rounded-full bg-brand-600" :style="{ width: `${Math.min(100, Number(value) || 0)}%` }" /></div>
+            <div v-for="(value, index) in latest.cpu_per_core_percent" :key="index" class="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+              <div class="flex justify-between text-[11px]"><span class="monitoring-muted">Core {{ index }}</span><strong>{{ formatPercent(value) }}</strong></div>
+              <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><span class="block h-full rounded-full bg-sky-600 dark:bg-sky-400" :style="{ width: `${Math.min(100, Number(value) || 0)}%` }" /></div>
             </div>
           </div>
         </section>
 
         <section class="mt-4 grid gap-4 xl:grid-cols-2">
-          <article class="dashboard-card p-4 sm:p-5">
-            <div class="flex items-center gap-2"><HardDrive :size="16" class="text-brand-600" /><h3 class="text-sm font-semibold">Filesystems</h3></div>
+          <article class="monitoring-card p-4 sm:p-5">
+            <div class="flex items-center gap-2"><HardDrive :size="16" class="monitoring-muted" /><h3 class="text-sm font-semibold">Filesystems</h3></div>
             <div v-if="overview?.filesystems?.length" class="mt-4 overflow-x-auto">
               <table class="w-full min-w-[520px] text-left text-xs">
-                <thead class="text-[10px] uppercase tracking-[0.1em] text-muted dark:text-[#d8bfc2]"><tr><th class="pb-2 font-semibold">Mount</th><th class="pb-2 font-semibold">Type</th><th class="pb-2 font-semibold">Used</th><th class="pb-2 text-right font-semibold">Usage</th></tr></thead>
-                <tbody class="divide-y divide-line dark:divide-[#6f2932]"><tr v-for="filesystem in overview.filesystems" :key="filesystem.mountpoint"><td class="py-3 font-mono font-medium">{{ filesystem.mountpoint }}</td><td class="py-3 text-muted">{{ filesystem.filesystem_type }}</td><td class="py-3 text-muted">{{ formatBytes(filesystem.used_bytes) }} / {{ formatBytes(filesystem.total_bytes) }}</td><td class="py-3 text-right font-semibold">{{ formatPercent(filesystem.percent) }}</td></tr></tbody>
+                <thead class="monitoring-muted text-[10px] uppercase tracking-[0.1em]"><tr><th class="pb-2 font-semibold">Mount</th><th class="pb-2 font-semibold">Type</th><th class="pb-2 font-semibold">Used</th><th class="pb-2 text-right font-semibold">Usage</th></tr></thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800"><tr v-for="filesystem in overview.filesystems" :key="filesystem.mountpoint"><td class="py-3 font-mono font-medium">{{ filesystem.mountpoint }}</td><td class="monitoring-muted py-3">{{ filesystem.filesystem_type }}</td><td class="monitoring-muted py-3">{{ formatBytes(filesystem.used_bytes) }} / {{ formatBytes(filesystem.total_bytes) }}</td><td class="py-3 text-right font-semibold">{{ formatPercent(filesystem.percent) }}</td></tr></tbody>
               </table>
             </div>
-            <p v-else class="mt-4 rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted dark:border-[#83343e] dark:text-[#d8bfc2]">Detail filesystem belum dikirim collector.</p>
+            <p v-else class="monitoring-muted mt-4 rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs dark:border-slate-700">Detail filesystem belum tersedia.</p>
           </article>
 
-          <article class="dashboard-card p-4 sm:p-5">
-            <div class="flex items-center gap-2"><Activity :size="16" class="text-brand-600" /><h3 class="text-sm font-semibold">Network interfaces</h3></div>
+          <article class="monitoring-card p-4 sm:p-5">
+            <div class="flex items-center gap-2"><Activity :size="16" class="monitoring-muted" /><h3 class="text-sm font-semibold">Network interfaces</h3></div>
             <div v-if="overview?.network_interfaces?.length" class="mt-4 space-y-2">
-              <div v-for="networkInterface in overview.network_interfaces" :key="networkInterface.name" class="flex items-center gap-3 rounded-xl border border-line p-3 dark:border-[#752c35]">
-                <span class="h-2 w-2 rounded-full" :class="networkInterface.status === 'up' ? 'bg-brand-600' : 'bg-amber-500'" />
-                <div class="min-w-0 flex-1"><p class="text-xs font-semibold">{{ networkInterface.name }}</p><p class="mt-0.5 truncate font-mono text-[9px] text-muted dark:text-[#d8bfc2]">{{ networkInterface.mac_address || 'MAC tidak tersedia' }} · MTU {{ networkInterface.mtu || '—' }}</p></div>
-                <div class="text-right text-[10px] text-muted dark:text-[#d8bfc2]"><p>RX {{ formatBytes(networkInterface.rx_bytes) }}</p><p>TX {{ formatBytes(networkInterface.tx_bytes) }}</p></div>
+              <div v-for="networkInterface in overview.network_interfaces" :key="networkInterface.name" class="flex items-center gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                <span class="h-2 w-2 rounded-full" :class="statusDot[interfaceTone(networkInterface.status)]" aria-hidden="true" />
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs font-semibold">{{ networkInterface.name }} <span class="text-[9px]" :class="statusText[interfaceTone(networkInterface.status)]">· {{ availability.tone === 'normal' ? '' : 'Terakhir: ' }}{{ networkInterface.status || 'Unknown' }}</span></p>
+                  <p class="monitoring-muted mt-0.5 truncate font-mono text-[9px]">{{ networkInterface.mac_address || 'MAC tidak tersedia' }} · MTU {{ networkInterface.mtu || '—' }}</p>
+                </div>
+                <div class="monitoring-muted text-right text-[10px]"><p>RX {{ formatBytes(networkInterface.rx_bytes) }}</p><p>TX {{ formatBytes(networkInterface.tx_bytes) }}</p></div>
               </div>
             </div>
-            <p v-else class="mt-4 rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted dark:border-[#83343e] dark:text-[#d8bfc2]">Detail interface belum dikirim collector.</p>
+            <p v-else class="monitoring-muted mt-4 rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs dark:border-slate-700">Detail interface belum tersedia.</p>
           </article>
         </section>
       </div>

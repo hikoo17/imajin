@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { Eye, EyeOff, Moon, Sun } from '@lucide/vue'
+import imajinLogo from '@imajin-logo'
 import imajinBackground from '../assets/imajin-background.png'
 
 defineProps({
@@ -39,7 +40,7 @@ function submit() {
     <section class="w-full max-w-sm rounded-2xl border border-[#e5e7eb] bg-white p-6 text-copy shadow-panel sm:p-8">
       <div class="text-center">
         <img
-          src="/imajin-logo.png"
+          :src="imajinLogo"
           :alt="`${appName} logo`"
           class="mx-auto block h-auto w-52 max-w-full object-contain drop-shadow-[0_8px_18px_rgba(52,20,25,0.18)]"
         />

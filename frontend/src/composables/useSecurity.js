@@ -24,15 +24,18 @@ export function useSecurity() {
   let fallbackTimer = null
   let refreshTimer = null
   let reconnectAttempts = 0
+  let telemetryRequest = 0
+  let panelsNeedRefresh = false
 
-  async function loadOverview({ quiet = false } = {}) {
-    try {
-      overview.value = await getSecurityOverview()
-      if (!quiet) error.value = ''
-    } catch (requestError) {
-      if (!quiet) error.value = requestError.message
-      throw requestError
-    }
+  async function loadTelemetry() {
+    const request = ++telemetryRequest
+    const results = await Promise.allSettled([getSecurityOverview(), getSecurityHealth()])
+    if (request !== telemetryRequest || stopped) return
+    // Update together; a failed read must not leave a previously confirmed status on screen.
+    overview.value = results[0].status === 'fulfilled' ? results[0].value : null
+    health.value = results[1].status === 'fulfilled' ? results[1].value : null
+    const failure = results.find((result) => result.status === 'rejected')
+    if (failure) throw failure.reason
   }
 
   async function loadRules({ quiet = false } = {}) {
@@ -45,37 +48,28 @@ export function useSecurity() {
     }
   }
 
-  async function loadHealth({ quiet = false } = {}) {
-    try {
-      health.value = await getSecurityHealth()
-      if (!quiet) error.value = ''
-    } catch (requestError) {
-      if (!quiet) error.value = requestError.message
-      throw requestError
-    }
-  }
-
   async function refresh({ quiet = false } = {}) {
     if (!quiet) loading.value = true
     const results = await Promise.allSettled([
-      loadOverview({ quiet }),
+      loadTelemetry(),
       loadRules({ quiet: true }),
-      loadHealth({ quiet: true }),
     ])
     if (!quiet) {
       loading.value = false
       const failure = results.find((result) => result.status === 'rejected')
-      if (failure) error.value = failure.reason?.message || 'Security data could not be loaded.'
+      error.value = failure ? failure.reason?.message || 'Security data could not be loaded.' : ''
     }
     revision.value += 1
   }
 
-  function scheduleDataRefresh() {
+  function scheduleDataRefresh(refreshPanels = false) {
+    panelsNeedRefresh ||= refreshPanels
     if (refreshTimer) return
     refreshTimer = window.setTimeout(() => {
       refreshTimer = null
-      revision.value += 1
-      loadOverview({ quiet: true }).catch(() => {})
+      if (panelsNeedRefresh) revision.value += 1
+      panelsNeedRefresh = false
+      loadTelemetry().catch(() => {})
     }, 500)
   }
 
@@ -89,7 +83,12 @@ export function useSecurity() {
   function startFallback() {
     if (fallbackTimer) return
     fallbackTimer = window.setInterval(() => {
-      if (socketState.value !== 'connected') refresh({ quiet: true }).catch(() => {})
+      if (socketState.value !== 'connected') {
+        refresh({ quiet: true }).catch(() => {})
+      } else {
+        // Collector heartbeats can expire without a new WebSocket event.
+        loadTelemetry().catch(() => {})
+      }
     }, 30_000)
   }
 
@@ -116,6 +115,7 @@ export function useSecurity() {
     }
     socket = connection
     connection.onopen = () => {
+      if (reconnectAttempts) scheduleDataRefresh(true)
       reconnectAttempts = 0
       socketState.value = 'connected'
       window.clearInterval(heartbeatTimer)
@@ -131,9 +131,9 @@ export function useSecurity() {
     connection.onmessage = (messageEvent) => {
       try {
         const message = JSON.parse(messageEvent.data)
-        if (message.type === 'collector_health') loadHealth({ quiet: true }).catch(() => {})
+        if (message.type === 'collector_health') scheduleDataRefresh()
         if (message.type === 'rule_sync') loadRules({ quiet: true }).catch(() => {})
-        if (['security_event', 'security_incident'].includes(message.type)) scheduleDataRefresh()
+        if (['security_event', 'security_incident'].includes(message.type)) scheduleDataRefresh(true)
       } catch {
         // Ignore malformed frames without interrupting the authenticated feed.
       }

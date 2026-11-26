@@ -18,6 +18,7 @@ export function useIotDevice({ autoStart = true } = {}) {
     version: 0,
   })
   const socketState = ref('disconnected')
+  const hasLiveStatus = ref(false)
   const lastError = ref('')
   const resetPending = ref(false)
   const vpsMetrics = reactive({
@@ -36,7 +37,7 @@ export function useIotDevice({ autoStart = true } = {}) {
     () =>
       status.connection === 'online' &&
       status.mqtt_connection === 'connected' &&
-      socketState.value === 'connected',
+      hasLiveStatus.value,
   )
 
   function applyStatus(nextStatus) {
@@ -87,7 +88,8 @@ export function useIotDevice({ autoStart = true } = {}) {
   async function refreshStatus({ quiet = false } = {}) {
     try {
       const latest = await getIotStatus()
-      applyStatus(latest)
+      // The socket sends a snapshot on connect. Don't overwrite it with a delayed REST read.
+      if (!stopped && !hasLiveStatus.value) applyStatus(latest)
       if (!quiet) lastError.value = ''
       return latest
     } catch (error) {
@@ -154,6 +156,7 @@ export function useIotDevice({ autoStart = true } = {}) {
     }
     socket = connection
     connection.onopen = () => {
+      if (socket !== connection) return
       reconnectAttempts = 0
       socketState.value = 'connected'
       window.clearInterval(heartbeatTimer)
@@ -167,9 +170,13 @@ export function useIotDevice({ autoStart = true } = {}) {
       }, 20_000)
     }
     connection.onmessage = (event) => {
+      if (socket !== connection) return
       try {
         const message = JSON.parse(event.data)
-        if (message.type === 'device_status') applyStatus(message.data)
+        if (message.type === 'device_status' && message.data && typeof message.data === 'object') {
+          applyStatus(message.data)
+          hasLiveStatus.value = true
+        }
         if (message.type === 'vps_metrics') applyMetrics(message.data)
       } catch {
         // Ignore malformed frames and keep the real-time connection alive.
@@ -177,7 +184,9 @@ export function useIotDevice({ autoStart = true } = {}) {
     }
     connection.onerror = () => connection.close()
     connection.onclose = (event) => {
-      if (socket === connection) socket = null
+      if (socket !== connection) return
+      socket = null
+      hasLiveStatus.value = false
       window.clearInterval(heartbeatTimer)
       heartbeatTimer = null
       socketState.value = 'disconnected'
@@ -222,6 +231,7 @@ export function useIotDevice({ autoStart = true } = {}) {
       socket = null
     }
     socketState.value = 'disconnected'
+    hasLiveStatus.value = false
   }
 
   onMounted(() => {
