@@ -13,9 +13,6 @@ vps-monitor/**/__pycache__/
 vps-monitor/**/*.py[cod]
 vps-monitor/.venv/
 
-# Firewall broker
-deploy/firewall/**/__pycache__/
-
 # Local and production secrets
 .env
 **/.env.local

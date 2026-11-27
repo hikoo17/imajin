@@ -387,35 +387,6 @@ export async function getMikrotikMetricsHistory(period = '24h', params = {}) {
   }
 }
 
-export async function getFirewallPorts(target) {
-  try {
-    const { data } = await api.get(`/admin/ports/${target}`, { timeout: 35_000 })
-    return data
-  } catch (error) {
-    throw friendlyResponseError(error.response?.status, error.response?.data?.detail)
-  }
-}
-
-export async function getVpsListeners() {
-  try {
-    const { data } = await api.get('/admin/ports/vps/listeners', { timeout: 8_000 })
-    return data
-  } catch (error) {
-    throw friendlyResponseError(error.response?.status, error.response?.data?.detail)
-  }
-}
-
-export async function setFirewallPort(target, { protocol, port }, state) {
-  try {
-    const { data } = await api.patch(
-      `/admin/ports/${target}/${protocol}/${port}`, { state }, { timeout: 35_000 },
-    )
-    return data
-  } catch (error) {
-    throw friendlyResponseError(error.response?.status, error.response?.data?.detail)
-  }
-}
-
 export async function reportIotActivity({ activity, area }) {
   try {
     const { data } = await api.post('/iot/activity', { activity, area }, { timeout: 15_000 })

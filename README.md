@@ -251,21 +251,13 @@ sessions for a user; revoking the current admin session is blocked, while
 **Logout perangkat lain** keeps the current device signed in. Existing databases
 receive the additive session-metadata columns automatically at startup.
 
-- `admin`: Network, VPS, IoT, Security, Chat, Voice, encrypted Backup Downloads, User management, and optional firewall port control.
+- `admin`: Network, VPS, IoT, Security, Chat, Voice, encrypted Backup Downloads, and User management.
 - `pegawai`: read-only Network, VPS, and IoT monitoring access.
 - The Security section and every `/api/security/*` route are admin-only.
 - Sessions use a random opaque token in an HttpOnly SameSite cookie. Set
   `AUTH_COOKIE_SECURE=true` when serving the application through HTTPS.
 
 `backend/.env` is ignored by Git. Never add the key to `frontend/.env*` or any variable beginning with `VITE_`; Vite variables are visible to browsers.
-
-### Web firewall controls
-
-Admins can inspect selected inbound IPv4 allow rules and open or close preapproved
-TCP/UDP rules from the **Firewall ports** panel on **VPS Monitoring** (Ubuntu UFW)
-and **Network Monitoring** (MikroTik RouterOS). The feature is disabled by default.
-Follow the [deployment guide](deploy/firewall/README.md) to configure the allowlist
-and set up the separate firewall broker. Collector credentials remain read-only.
 
 ### Encrypted backup downloads
 

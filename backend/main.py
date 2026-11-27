@@ -22,14 +22,12 @@ from routes.admin_sessions import router as admin_sessions_router
 from routes.admin_users import router as admin_users_router
 from routes.auth import router as auth_router
 from routes.backups import router as backups_router
-from routes.firewall import router as firewall_router
 from routes.iot import router as iot_router
 from routes.mikrotik import router as mikrotik_router
 from routes.security import router as security_router
 from routes.security import websocket_router as security_websocket_router
 from routes.vps import router as vps_router
 from services.aws_iot import AwsIotService
-from services.firewall import FirewallService
 from services.hermes import (
     HermesAuthenticationError,
     HermesInvalidResponseError,
@@ -239,7 +237,6 @@ async def lifespan(app: FastAPI):
     app.state.settings = settings
     app.state.hermes = HermesService(settings)
     app.state.backups = BackupService(settings)
-    app.state.firewall = FirewallService(settings.firewall_control_socket)
     app.state.iot_websockets = websocket_manager
     app.state.security_websockets = security_websocket_manager
     app.state.security_ingestion = security_ingestion
@@ -293,7 +290,6 @@ app.include_router(auth_router)
 app.include_router(admin_users_router)
 app.include_router(admin_sessions_router)
 app.include_router(backups_router)
-app.include_router(firewall_router)
 app.include_router(iot_router)
 app.include_router(mikrotik_router)
 app.include_router(vps_router)

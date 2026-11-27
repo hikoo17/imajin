@@ -19,7 +19,6 @@ import {
 } from '@lucide/vue'
 import AccountMenu from '../components/AccountMenu.vue'
 import ChatSidebar from '../components/ChatSidebar.vue'
-import FirewallPortsPanel from '../components/FirewallPortsPanel.vue'
 import MikrotikMetricsChart from '../components/MikrotikMetricsChart.vue'
 import MobileBrandMark from '../components/MobileBrandMark.vue'
 import { getMikrotikMetricsHistory, getMikrotikOverview } from '../services/api'
@@ -243,8 +242,6 @@ onBeforeUnmount(() => window.clearInterval(timer))
             <p class="monitoring-muted mt-1 truncate text-[10px]" :title="card.detail">{{ card.detail }}</p>
           </article>
         </section>
-
-        <FirewallPortsPanel v-if="currentUser?.role === 'admin'" class="mt-4" target="mikrotik" />
 
         <section class="mt-4">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
