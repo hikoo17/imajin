@@ -10,6 +10,7 @@ const props = defineProps({
 })
 
 const rules = ref([])
+const inventory = ref(null)
 const configured = ref(false)
 const loading = ref(true)
 const pending = ref(null)
@@ -25,6 +26,7 @@ const states = {
 
 const key = (rule) => `${rule.protocol}/${rule.port}`
 const label = (rule) => `${rule.port}/${rule.protocol.toUpperCase()}`
+const inventoryKey = (rule) => `${rule.protocol}/${rule.ports}/${rule.source}`
 
 async function refresh() {
   if (pending.value) return
@@ -36,8 +38,11 @@ async function refresh() {
     if (!active) return
     configured.value = data.configured
     rules.value = data.rules
+    inventory.value = data.inventory ?? null
   } catch (requestError) {
+    if (!active) return
     rules.value = []
+    inventory.value = null
     error.value = requestError.message || 'Status aturan firewall tidak dapat dimuat.'
   } finally {
     loading.value = false
@@ -56,7 +61,7 @@ async function change(rule) {
     const confirmed = await confirmAction({
       title: `${action} ${label(rule)} pada ${device}?`,
       text: opening
-        ? `Aktifkan aturan izin masuk untuk sumber IPv4 ${rule.source}.`
+        ? `Aktifkan aturan izin masuk untuk sumber IPv4 ${rule.source}${rule.interface ? ` lewat ${rule.interface}` : ''}.`
         : `Nonaktifkan aturan izin dari ${rule.source}. Koneksi yang sudah aktif bisa tetap berjalan.`,
       confirmText: action,
       danger: true,
@@ -92,7 +97,7 @@ onBeforeUnmount(() => { active = false })
           <Shield :size="16" class="monitoring-muted" aria-hidden="true" /> Firewall ports
         </h3>
         <p class="monitoring-muted mt-1 text-xs leading-5">
-          Hanya aturan izin masuk IPv4 yang disetujui. Status aturan tidak menjamin port dapat dijangkau.
+          Aturan izin masuk IPv4. Hanya aturan yang disetujui yang dapat diubah. Status aturan bukan hasil uji jangkauan port.
         </p>
       </div>
       <button type="button" class="monitoring-control inline-flex h-9 items-center gap-2 rounded-xl px-3 text-[11px] font-semibold disabled:opacity-50"
@@ -104,13 +109,15 @@ onBeforeUnmount(() => { active = false })
     <p v-if="error" class="mt-3 rounded-xl border px-3 py-2 text-xs" :class="statusSurface.warning" role="alert">{{ error }}</p>
     <p v-if="notice" class="mt-3 rounded-xl border px-3 py-2 text-xs" :class="statusSurface.normal" role="status">{{ notice }}</p>
     <p v-if="loading" class="monitoring-muted mt-4 text-xs" role="status">Memuat status aturan…</p>
-    <p v-else-if="!error && !configured" class="monitoring-muted mt-4 text-xs">Kontrol port belum dikonfigurasi untuk perangkat ini.</p>
+    <p v-else-if="!error && !configured" class="monitoring-muted mt-4 text-xs">
+      {{ inventory === null ? 'Kontrol port belum dikonfigurasi untuk perangkat ini.' : 'Hanya-baca. Belum ada aturan yang dapat diubah dari dashboard.' }}
+    </p>
 
     <ul v-if="!loading && rules.length" class="mt-3 divide-y divide-line">
       <li v-for="rule in rules" :key="key(rule)" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
         <div>
           <p class="font-mono text-sm font-semibold">{{ label(rule) }}</p>
-          <p class="monitoring-muted mt-1 text-xs">Sumber: {{ rule.source }}</p>
+          <p class="monitoring-muted mt-1 text-xs">Sumber: {{ rule.source }}<template v-if="rule.interface"> · lewat {{ rule.interface }}</template></p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <span class="rounded-lg border px-2 py-1 text-[11px] font-semibold" :class="statusSurface[states[rule.state].tone]">
@@ -123,5 +130,22 @@ onBeforeUnmount(() => { active = false })
         </div>
       </li>
     </ul>
+
+    <div v-if="!loading && inventory !== null" class="mt-4 border-t border-line pt-3">
+      <h4 class="text-xs font-semibold">Izin aktif lainnya</h4>
+      <p class="monitoring-muted mt-1 text-xs">Hanya-baca. Aturan bisa memiliki batasan lain yang tidak ditampilkan.</p>
+      <ul v-if="inventory.length" class="mt-2 divide-y divide-line">
+        <li v-for="rule in inventory" :key="inventoryKey(rule)" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
+          <div>
+            <p class="text-sm font-semibold" :class="{ 'font-mono': rule.ports }">
+              {{ rule.ports ? `${rule.ports}/${rule.protocol.toUpperCase()}` : 'Tanpa filter port' }}
+            </p>
+            <p v-if="rule.source" class="monitoring-muted mt-1 text-xs">Sumber: {{ rule.source }}</p>
+          </div>
+          <span class="rounded-lg border px-2 py-1 text-[11px] font-semibold" :class="statusSurface.normal">Diizinkan</span>
+        </li>
+      </ul>
+      <p v-else class="monitoring-muted mt-2 text-xs">Tidak ada aturan lain yang cocok untuk ditampilkan.</p>
+    </div>
   </section>
 </template>

@@ -6,11 +6,21 @@ from ipaddress import IPv4Address, IPv4Network
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from firewall_broker import ControlError, PortRule, ROUTER_CA_PATH, ROUTER_FILTER_PATH, RouterOs, handle_request
+from firewall_broker import (
+    ControlError,
+    PortRule,
+    ROUTER_CA_PATH,
+    ROUTER_FILTER_PATH,
+    ROUTER_INVENTORY_COMMAND,
+    RouterOs,
+    handle_request,
+)
 
 
 VPS_RULE = {"port": 8443, "protocol": "tcp", "source": "192.0.2.10/32"}
 ROUTER_RULE = {"port": 51821, "protocol": "udp", "source": "192.0.2.0/24"}
+VPS_INVENTORY = [{"protocol": "tcp", "ports": "8443", "source": "192.0.2.99/32"}]
+SSH_CONFIG = {"mikrotik_inventory": {"host": "10.11.200.2", "port": 22, "username": "vistra-monitor"}}
 CONFIG = {
     "vps": [VPS_RULE],
     "mikrotik": {
@@ -29,21 +39,25 @@ class FakeUfw:
         self.open = False
         self.applies = []
         self.extra_saved = ""
+        self.extra_live = ""
         self.kernel_only = False
         self.live_app_comment = r'"\'dapp_Vistra-tcp-8443\'"'
+        self.interface = ""
         self.profile_port = "8443/tcp"
         self.policy = "deny"
 
     def run(self, command: str, *args: str, timeout: int = 3) -> str:
         if (command, *args) == ("/usr/sbin/iptables", "-w", "2", "-S", "ufw-user-input"):
             ordinary = "-A ufw-user-input -s 192.0.2.99/32 -p tcp -m tcp --dport 8443 -j ACCEPT\n"
-            tagged = ('-A ufw-user-input -s 192.0.2.10/32 -p tcp -m tcp --dport 8443 '
-                      f'-m comment --comment {self.live_app_comment} -j ACCEPT\n')
-            return "-N ufw-user-input\n" + ordinary + (tagged if self.open or self.kernel_only else "")
+            interface = f"-i {self.interface} " if self.interface else ""
+            tagged = (f'-A ufw-user-input -s 192.0.2.10/32 {interface}-p tcp -m tcp --dport 8443 '
+                       f'-m comment --comment {self.live_app_comment} -j ACCEPT\n')
+            return "-N ufw-user-input\n" + ordinary + (tagged if self.open or self.kernel_only else "") + self.extra_live
         if command != "/usr/sbin/ufw":
             raise AssertionError(command)
         if args == ("status", "verbose"):
-            saved = "8443/tcp (Vistra-tcp-8443) ALLOW IN    192.0.2.10  # vistra-port-tcp-8443\n"
+            interface = f" on {self.interface}" if self.interface else ""
+            saved = f"8443/tcp (Vistra-tcp-8443){interface} ALLOW IN    192.0.2.10  # vistra-port-tcp-8443\n"
             return (
                 f"Status: active\nDefault: {self.policy} (incoming), allow (outgoing), disabled (routed)\n"
                 + "8443/tcp    ALLOW IN    192.0.2.99\n"
@@ -61,7 +75,7 @@ class UfwTests(unittest.TestCase):
         ufw = FakeUfw()
         with patch("firewall_broker._run", side_effect=ufw.run):
             self.assertEqual(handle_request({"target": "vps", "op": "list"}, CONFIG), {
-                "configured": True, "rules": [{**VPS_RULE, "state": "closed"}],
+                "configured": True, "rules": [{**VPS_RULE, "state": "closed"}], "inventory": VPS_INVENTORY,
             })
             for state in ("open", "open", "closed", "closed"):
                 result = handle_request(set_request("vps", VPS_RULE, state), CONFIG)
@@ -76,7 +90,43 @@ class UfwTests(unittest.TestCase):
         ufw.live_app_comment = "dapp_Vistra-tcp-8443"
         with patch("firewall_broker._run", side_effect=ufw.run):
             listing = handle_request({"target": "vps", "op": "list"}, CONFIG)
-        self.assertEqual(listing, {"configured": True, "rules": [{**VPS_RULE, "state": "open"}]})
+        self.assertEqual(listing, {
+            "configured": True, "rules": [{**VPS_RULE, "state": "open"}], "inventory": VPS_INVENTORY,
+        })
+
+    def test_inventory_lists_unmanaged_live_allows_without_duplicate_profiles(self):
+        ufw = FakeUfw()
+        ufw.extra_live = (
+            '-A ufw-user-input -p tcp -m tcp --dport 22 -j ACCEPT\n'
+            '-A ufw-user-input -p tcp -m tcp --dport 22 -m comment --comment dapp_OpenSSH -j ACCEPT\n'
+            '-A ufw-user-input -p udp -m multiport --dports 67,68,1000:1002 -j ACCEPT\n'
+            '-A ufw-user-input -p tcp -m tcp --dport 23 -j DROP\n'
+            '-A ufw-user-forward -p tcp -m tcp --dport 12345 -j ACCEPT\n'
+            '-A ufw-user-input ! -s 192.0.2.10/32 -p tcp -m tcp --dport 2222 -j ACCEPT\n'
+        )
+        with patch("firewall_broker._run", side_effect=ufw.run):
+            listing = handle_request({"target": "vps", "op": "list"}, {"vps": []})
+        self.assertEqual(listing, {"configured": False, "rules": [], "inventory": [
+            *VPS_INVENTORY,
+            {"protocol": "tcp", "ports": "22", "source": None},
+            {"protocol": "udp", "ports": "67,68,1000-1002", "source": None},
+        ]})
+
+    def test_uses_the_approved_interface_and_rejects_an_interface_mismatch(self):
+        ufw = FakeUfw()
+        ufw.interface = "wg0"
+        rule = {**VPS_RULE, "interface": "wg0"}
+        config = {"vps": [rule]}
+        with patch("firewall_broker._run", side_effect=ufw.run):
+            self.assertEqual(handle_request(set_request("vps", rule, "open"), config), {**rule, "state": "open"})
+            ufw.interface = "eth0"
+            with self.assertRaisesRegex(ControlError, "does not match"):
+                handle_request(set_request("vps", rule, "closed"), config)
+            ufw.interface = "wg0"
+            self.assertEqual(handle_request(set_request("vps", rule, "closed"), config), {**rule, "state": "closed"})
+        args = ("allow", "in", "on", "wg0", "from", VPS_RULE["source"], "to", "any", "app",
+                "Vistra-tcp-8443", "comment", "vistra-port-tcp-8443")
+        self.assertEqual(ufw.applies, [args, ("delete", *args)])
 
     def test_never_adopts_an_unowned_profile_rule_or_live_only_rule(self):
         for saved, kernel in (
@@ -142,6 +192,19 @@ class RouterOsTests(unittest.TestCase):
             writes = [call.args[2] for call in rest.call_args_list if call.args[0] == "PATCH"]
         self.assertEqual(writes, [{"disabled": "false"}, {"disabled": "true"}])
 
+    def test_lists_managed_and_unmanaged_rules_from_one_rest_snapshot(self):
+        managed = {**self.record, "disabled": "false"}
+        ordinary = {**managed, "comment": "VPN", "dst-port": "51820"}
+        with patch.object(RouterOs, "_request", return_value=[managed, ordinary]) as rest:
+            listing = handle_request({"target": "mikrotik", "op": "list"}, CONFIG)
+        self.assertEqual(listing, {
+            "configured": True,
+            "rules": [{**ROUTER_RULE, "state": "open"}],
+            "inventory": [{"protocol": "udp", "ports": "51820", "source": "192.0.2.0/24"}],
+        })
+        self.assertEqual(rest.call_count, 1)
+        self.assertEqual(rest.call_args.args[0], "GET")
+
     def test_missing_duplicate_or_drifted_rule_is_not_writable(self):
         for rows in ([], [self.record, {**self.record, ".id": "*B"}],
                      [{**self.record, "chain": "forward"}], [{**self.record, "src-address": "0.0.0.0/0"}],
@@ -179,6 +242,41 @@ class RouterOsTests(unittest.TestCase):
             self.assertEqual(https.return_value.request.call_count, 2)
 
 
+class RouterInventoryTests(unittest.TestCase):
+    def test_reads_only_static_input_allows_via_pinned_ssh(self):
+        accept = {"chain": "input", "action": "accept", "protocol": "udp", "dst-port": 51820.0}
+        records = [
+            accept, {**accept, "dst-port": "67,68"},
+            {"chain": "input", "action": "accept", "src-address": "10.11.200.0/24"},
+            {**accept, "disabled": True}, {**accept, "dynamic": "true"},
+            {**accept, "chain": "forward"}, {**accept, "action": "drop"},
+            {**accept, "src-address-list": "private-addresses"},
+            {**accept, "dst-port": "70000"},
+            {"chain": "input", "action": "accept", "connection-state": "established,related"},
+        ]
+        with patch.dict("os.environ", {"CREDENTIALS_DIRECTORY": "/credentials"}), patch(
+            "firewall_broker._run", return_value=json.dumps(records),
+        ) as run:
+            listing = handle_request({"target": "mikrotik", "op": "list"}, SSH_CONFIG)
+        self.assertEqual(listing, {"configured": False, "rules": [], "inventory": [
+            {"protocol": "udp", "ports": "51820", "source": None},
+            {"protocol": "udp", "ports": "67,68", "source": None},
+            {"protocol": "any", "ports": None, "source": "10.11.200.0/24"},
+        ]})
+        args = run.call_args.args
+        self.assertEqual(args[0], "/usr/bin/ssh")
+        self.assertIn("-oStrictHostKeyChecking=yes", args)
+        self.assertIn("-oUserKnownHostsFile=/credentials/router-known-hosts", args)
+        self.assertEqual(args[-2:], ("vistra-monitor@10.11.200.2", ROUTER_INVENTORY_COMMAND))
+
+    def test_cannot_use_read_only_ssh_for_writes(self):
+        with patch("firewall_broker._run") as run:
+            with self.assertRaises(ControlError) as raised:
+                handle_request(set_request("mikrotik", ROUTER_RULE, "open"), SSH_CONFIG)
+        self.assertEqual(raised.exception.code, "not_configured")
+        run.assert_not_called()
+
+
 class AllowlistTests(unittest.TestCase):
     def test_disabled_unknown_or_invalid_request_never_invokes_adapter(self):
         with patch("firewall_broker._run") as run:
@@ -194,7 +292,10 @@ class AllowlistTests(unittest.TestCase):
         run.assert_not_called()
 
     def test_config_rejects_management_ports_duplicates_and_unrestricted_sources(self):
-        for rules in ([{**VPS_RULE, "port": 22}], [VPS_RULE, VPS_RULE], [{**VPS_RULE, "source": "0.0.0.0/0"}]):
+        for rules in (
+            [{**VPS_RULE, "port": 22}], [{**VPS_RULE, "port": 51820}], [VPS_RULE, VPS_RULE],
+            [{**VPS_RULE, "source": "0.0.0.0/0"}], [{**VPS_RULE, "interface": "wg+"}],
+        ):
             with patch("firewall_broker._run") as run:
                 with self.assertRaises(ValueError):
                     handle_request({"target": "vps", "op": "list"}, {"vps": rules})

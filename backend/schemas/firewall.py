@@ -18,6 +18,15 @@ class FirewallPort(BaseModel):
     port: Annotated[int, Field(strict=True, ge=1, le=65535)]
     source: IPv4Network
     state: Literal["open", "closed", "unavailable"]
+    interface: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,14}$")] | None = None
+
+
+class FirewallAllowRule(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    protocol: Literal["tcp", "udp", "any"]
+    ports: Annotated[str, Field(pattern=r"^[0-9,-]+$", max_length=80)] | None
+    source: IPv4Network | None
 
 
 class FirewallPortList(BaseModel):
@@ -25,6 +34,7 @@ class FirewallPortList(BaseModel):
 
     configured: Annotated[bool, Field(strict=True)]
     rules: list[FirewallPort] = Field(max_length=32)
+    inventory: Annotated[list[FirewallAllowRule], Field(max_length=64)] | None = None
 
 
 class FirewallPortChange(BaseModel):

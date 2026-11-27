@@ -261,11 +261,11 @@ receive the additive session-metadata columns automatically at startup.
 
 ### Web firewall controls
 
-Admins can open or close preapproved IPv4 TCP/UDP allow rules from the **Firewall
-ports** panel on **VPS Monitoring** (Ubuntu UFW) and **Network Monitoring**
-(MikroTik RouterOS). The feature is disabled by default. Follow the
-[deployment guide](deploy/firewall/README.md) to configure the allowlist and
-set up the separate firewall broker. Collector credentials remain read-only.
+Admins can inspect selected inbound IPv4 allow rules and open or close preapproved
+TCP/UDP rules from the **Firewall ports** panel on **VPS Monitoring** (Ubuntu UFW)
+and **Network Monitoring** (MikroTik RouterOS). The feature is disabled by default.
+Follow the [deployment guide](deploy/firewall/README.md) to configure the allowlist
+and set up the separate firewall broker. Collector credentials remain read-only.
 
 ### Encrypted backup downloads
 

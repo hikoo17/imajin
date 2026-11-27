@@ -45,13 +45,14 @@ class FirewallApiTests(unittest.IsolatedAsyncioTestCase):
                     headers={"Origin": app.state.settings.frontend_origins[0]},
                 )
             self.assertEqual(listing.status_code, 200)
-            self.assertEqual(listing.json(), {"configured": False, "rules": []})
+            self.assertEqual(listing.json(), {"configured": False, "rules": [], "inventory": None})
             self.assertEqual(listing.headers["cache-control"], "private, no-store")
             self.assertEqual(mutation.status_code, 503)
 
     async def test_admin_gets_rule_and_verified_mutation(self) -> None:
         service = Mock()
-        service.list_ports.return_value = {"configured": True, "rules": [PORT]}
+        inventory = [{"protocol": "udp", "ports": "67,68", "source": None}]
+        service.list_ports.return_value = {"configured": True, "rules": [PORT], "inventory": inventory}
         service.set_port.return_value = {**PORT, "state": "open"}
         async with api_client() as client:
             await login_admin(client)
@@ -62,9 +63,11 @@ class FirewallApiTests(unittest.IsolatedAsyncioTestCase):
                         f"{ROUTE}/mikrotik/tcp/8443", json={"state": "open"},
                         headers={"Origin": app.state.settings.frontend_origins[0]},
                     )
-        self.assertEqual(listing.json(), {"configured": True, "rules": [PORT]})
+        self.assertEqual(listing.json(), {
+            "configured": True, "rules": [{**PORT, "interface": None}], "inventory": inventory,
+        })
         self.assertEqual(changed.status_code, 200)
-        self.assertEqual(changed.json(), {**PORT, "state": "open"})
+        self.assertEqual(changed.json(), {**PORT, "state": "open", "interface": None})
         service.list_ports.assert_called_once_with("mikrotik")
         service.set_port.assert_called_once_with("mikrotik", "tcp", 8443, "open")
         self.assertIn("Firewall state verified actor=", audit.output[-1])
@@ -81,6 +84,7 @@ class FirewallApiTests(unittest.IsolatedAsyncioTestCase):
                 allowed = {"Origin": app.state.settings.frontend_origins[0]}
                 for url, body in (
                     (good_url, {**payload, "source": "0.0.0.0/0"}),
+                    (good_url, {**payload, "interface": "eth0"}),
                     (good_url, {"state": True}),
                     (f"{ROUTE}/vps/tcp/65536", payload),
                     (f"{ROUTE}/vps/sctp/8443", payload),

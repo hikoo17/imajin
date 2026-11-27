@@ -1,15 +1,19 @@
 # Web firewall controls
 
-Admins can open or close preapproved inbound **IPv4 TCP/UDP** rules in the
-**Firewall ports** panel on VPS Monitoring and Network Monitoring. `pegawai`
-accounts keep their read-only monitoring access. This optional feature is off
-by default and is separate from the read-only collectors and AWS IoT.
+Admins can inspect selected inbound **IPv4 TCP/UDP** allow rules and open or close
+preapproved rules in the **Firewall ports** panel on VPS Monitoring and Network
+Monitoring. `pegawai` accounts keep their read-only monitoring access. This
+optional feature is off by default and does not depend on AWS IoT.
 
 **Open** adds a UFW allow rule on the Ubuntu host serving FastAPI or enables a
 preinstalled MikroTik input accept rule. **Close** removes or disables that same
 allow rule; it does not add a deny rule. Use a default-deny/deny-by-fallback
 policy and check for overlapping rules before enrolling a port. The panel
-reports managed rule status, not whether a service is listening or reachable.
+reports rule status, not whether a service is listening or reachable. The
+read-only inventory summarizes up to 64 matching active rules from UFW's IPv4
+user input chain or RouterOS IPv4 input. It does not evaluate rule ordering or
+every condition. A rule with no port filter can also admit traffic to existing
+services. The Network Monitoring service list is separate from firewall rules.
 It does not change existing connections, cloud firewalls, Docker-published
 ports, IPv6, forwarding, NAT, or RouterOS `/ip service` settings.
 
@@ -17,9 +21,9 @@ ports, IPv6, forwarding, NAT, or RouterOS `/ip service` settings.
 
 Use the same Ubuntu host as `vistra-backend.service`. Have console or other
 out-of-band access and test noncritical ports on staging first. Reserve SSH,
-dashboard HTTPS/HTTP, database and router management ports outside the allowlist,
-including custom port numbers. The broker rejects standard management ports and
-the configured RouterOS REST port.
+dashboard HTTPS/HTTP, database, DHCP, WireGuard and router management ports
+outside the allowlist, including custom port numbers. The broker rejects standard
+management ports, 51820 (the usual WireGuard port), and the RouterOS REST port.
 
 The [example configuration](config.example.json) uses documentation-only source
 addresses. Replace them with the narrowest authorized IPv4 CIDRs and remove any
@@ -38,14 +42,44 @@ the host, not entered into the web UI.
    `/etc/ufw/applications.d/vistra-ports` (root-owned, mode `0644`). Check it with
    `sudo ufw app info Vistra-tcp-8443` for the sample pair. Do not use these
    profiles for any other rules.
-3. Do not add those allow rules by hand during setup. The broker appends or
+3. To restrict a rule to an incoming interface, add `"interface": "wg0"` (or the
+   reviewed local interface name) to that VPS allowlist entry. Use `"vps": []` to
+   enable only the inventory, or omit `vps` to disable it entirely.
+4. Do not add those allow rules by hand during setup. The broker appends or
    deletes only its exact profile rule, tagged `vistra-port-<protocol>-<port>`.
    It checks both UFW's saved configuration and the live IPv4 rule in
    `ufw-user-input`. A mismatch must be reconciled manually. UFW can reload its
    user chains during deletion, so don't keep live-only iptables rules in those
    chains.
 
-### MikroTik: RouterOS 7 REST over HTTPS
+### MikroTik: read-only inventory over SSH
+
+When you cannot provision a write identity, use a dedicated **read-only**
+RouterOS SSH account and an already verified host key. A read-only collector
+identity can be reused for inventory without giving it additional permissions.
+Set this in the root-only broker configuration, with the actual management
+address, SSH port, and account:
+
+```json
+"mikrotik_inventory": {"host": "10.11.200.2", "port": 22, "username": "vistra-monitor"}
+```
+
+Before starting the socket, add a drop-in for `vistra-firewall@.service`
+with `sudo systemctl edit 'vistra-firewall@.service'`. Adapt the file paths if
+necessary. Only systemd and the broker instance receive the credential files;
+do not change the source key's permissions or put credentials in the repository.
+
+```ini
+[Service]
+LoadCredential=router-read-key:/etc/vistra-security-monitor/mikrotik_id_ed25519
+LoadCredential=router-known-hosts:/etc/vistra-security-monitor/mikrotik_known_hosts
+```
+
+The SSH path runs a fixed inventory command and cannot change any rule. If
+`mikrotik` REST is configured, the broker uses REST for MikroTik inventory and
+control instead. Remove the SSH setting and credential drop-in if no longer used.
+
+### MikroTik: controls over RouterOS 7 REST HTTPS
 
 1. Configure `www-ssl` on a private management address reachable from the VPS.
    Restrict access to the VPS management IP in both the service settings and
@@ -63,7 +97,8 @@ the host, not entered into the web UI.
    `vistra-port-udp-51821`. Place it where it respects existing safeguards but
    precedes the reviewed input drop/reject rule that should take effect when
    the accept is disabled. Check that other accepts do not override this
-   fallback. The broker never creates or reorders rules on the router.
+    fallback, including broad allows for a source subnet such as a VPN. The
+    broker never creates or reorders rules on the router.
 
 ## Install and turn on
 
@@ -114,5 +149,6 @@ control, stop and disable `vistra-firewall.socket`, let any in-flight changes
 finish, unset `FIREWALL_CONTROL_SOCKET`, and restart FastAPI. This does **not**
 undo firewall changes. To roll back an open rule, delete its exact tagged UFW
 profile rule with `ufw delete allow in from <source> to any app <profile> comment
-<tag>`, or disable only the corresponding MikroTik rule. Stop web control first
-when editing the allowlist or changing managed profiles/rules outside Vistra.
+<tag>` (include `on <interface>` after `in` if configured), or disable only the
+corresponding MikroTik rule. Stop web control first when editing the allowlist
+or changing managed profiles/rules outside Vistra.
