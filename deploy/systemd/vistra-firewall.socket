@@ -1,0 +1,15 @@
+[Unit]
+Description=Vistra firewall control socket
+
+[Socket]
+ListenStream=/run/vistra-firewall/control.sock
+Accept=yes
+SocketUser=root
+SocketGroup=vistra
+SocketMode=0660
+DirectoryMode=0755
+MaxConnections=8
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

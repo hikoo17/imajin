@@ -174,3 +174,9 @@ openssl s_client -connect 43.157.224.59:443 -servername 43.157.224.59 </dev/null
 
 Port 80 now serves only ACME challenges and redirects all other requests to the
 HTTPS IP URL.
+
+## Optional admin firewall controls
+
+Follow the [firewall broker deployment guide](firewall/README.md) to enable
+web controls for preapproved UFW and MikroTik inbound rules. Without the broker,
+the monitoring pages and read-only collectors continue operating as before.

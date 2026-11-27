@@ -20,6 +20,7 @@ import {
 } from '@lucide/vue'
 import AccountMenu from '../components/AccountMenu.vue'
 import ChatSidebar from '../components/ChatSidebar.vue'
+import FirewallPortsPanel from '../components/FirewallPortsPanel.vue'
 import MobileBrandMark from '../components/MobileBrandMark.vue'
 import VpsMetricsChart from '../components/VpsMetricsChart.vue'
 import { getVpsMetricsHistory, getVpsOverview } from '../services/api'
@@ -370,6 +371,8 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
             <p class="monitoring-muted mt-1 truncate text-[10px]" :title="metric.detail">{{ metric.detail }}</p>
           </article>
         </section>
+
+        <FirewallPortsPanel v-if="currentUser?.role === 'admin'" target="vps" />
 
         <section class="mt-4">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-3">

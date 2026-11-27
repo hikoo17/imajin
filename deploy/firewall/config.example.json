@@ -1,0 +1,14 @@
+{
+  "vps": [
+    {"protocol": "tcp", "port": 8443, "source": "192.0.2.10/32"}
+  ],
+  "mikrotik": {
+    "host": "10.11.200.2",
+    "port": 443,
+    "username": "vistra-ports",
+    "password": "replace_with_the_dedicated_router_password",
+    "rules": [
+      {"protocol": "udp", "port": 51821, "source": "192.0.2.10/32"}
+    ]
+  }
+}

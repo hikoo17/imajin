@@ -254,6 +254,7 @@ class Settings:
     security_event_retention_days: int
     security_raw_retention_days: int
     security_collector_stale_seconds: int
+    firewall_control_socket: Path | None = None
     max_message_length: int = 65_536
     max_history_messages: int = 100
 
@@ -391,4 +392,5 @@ def get_settings() -> Settings:
         security_collector_stale_seconds=_positive_integer(
             "SECURITY_COLLECTOR_STALE_SECONDS", 180, maximum=86_400
         ),
+        firewall_control_socket=_optional_path("FIREWALL_CONTROL_SOCKET"),
     )

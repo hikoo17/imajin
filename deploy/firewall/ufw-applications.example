@@ -1,0 +1,4 @@
+[Vistra-tcp-8443]
+title=Vistra managed TCP 8443
+description=Reserved for the Vistra firewall broker
+ports=8443/tcp
