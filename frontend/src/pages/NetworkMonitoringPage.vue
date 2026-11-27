@@ -244,7 +244,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
           </article>
         </section>
 
-        <FirewallPortsPanel v-if="currentUser?.role === 'admin'" target="mikrotik" />
+        <FirewallPortsPanel v-if="currentUser?.role === 'admin'" class="mt-4" target="mikrotik" />
 
         <section class="mt-4">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-3">

@@ -396,6 +396,15 @@ export async function getFirewallPorts(target) {
   }
 }
 
+export async function getVpsListeners() {
+  try {
+    const { data } = await api.get('/admin/ports/vps/listeners', { timeout: 8_000 })
+    return data
+  } catch (error) {
+    throw friendlyResponseError(error.response?.status, error.response?.data?.detail)
+  }
+}
+
 export async function setFirewallPort(target, { protocol, port }, state) {
   try {
     const { data } = await api.patch(

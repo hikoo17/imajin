@@ -1,4 +1,4 @@
-"""Admin-only controls for preapproved inbound IPv4 port rules."""
+"""Admin-only port inventory and controls for preapproved inbound IPv4 rules."""
 
 from __future__ import annotations
 
@@ -14,9 +14,11 @@ from schemas.firewall import (
     FirewallPortList,
     FirewallTarget,
     PortProtocol,
+    VpsListenerList,
 )
 from services.auth import require_admin
 from services.firewall import FirewallControlError
+from services.vps_listeners import VpsListenersUnavailable, list_vps_listeners
 
 
 router = APIRouter(prefix="/api/admin/ports", tags=["firewall"])
@@ -45,6 +47,15 @@ def list_ports(target: FirewallTarget, request: Request, response: Response, _ad
         return request.app.state.firewall.list_ports(target)
     except FirewallControlError as exc:
         raise _http_error(exc) from exc
+
+
+@router.get("/vps/listeners", response_model=VpsListenerList)
+def list_listeners(response: Response, _admin: Admin):
+    response.headers["Cache-Control"] = "private, no-store"
+    try:
+        return list_vps_listeners()
+    except VpsListenersUnavailable as exc:
+        raise HTTPException(status_code=503, detail="Daftar port layanan VPS tidak dapat dibaca.") from exc
 
 
 @router.patch("/{target}/{protocol}/{port}", response_model=FirewallPort)

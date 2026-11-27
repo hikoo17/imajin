@@ -9,19 +9,26 @@ from unittest.mock import MagicMock, Mock, patch
 from tests.test_auth import api_client, login_admin
 
 from main import app
+from schemas.firewall import VpsListener, VpsListenerList
 from services.firewall import FirewallControlError, FirewallService
+from services.vps_listeners import VpsListenersUnavailable
 
 
 PORT = {"protocol": "tcp", "port": 8443, "source": "192.0.2.10/32", "state": "closed"}
 ROUTE = "/api/admin/ports"
+LISTENERS_ROUTE = f"{ROUTE}/vps/listeners"
 
 
 class FirewallApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_firewall_routes_require_admin(self) -> None:
         async with api_client() as client:
-            with patch.object(app.state, "firewall", Mock()) as service:
+            with (
+                patch.object(app.state, "firewall", Mock()) as service,
+                patch("routes.firewall.list_vps_listeners") as listeners,
+            ):
                 headers = {"Origin": app.state.settings.frontend_origins[0]}
                 self.assertEqual((await client.get(f"{ROUTE}/vps")).status_code, 401)
+                self.assertEqual((await client.get(LISTENERS_ROUTE)).status_code, 401)
                 self.assertEqual((await client.patch(
                     f"{ROUTE}/vps/tcp/8443", headers=headers, json={"state": "open"},
                 )).status_code, 401)
@@ -30,10 +37,39 @@ class FirewallApiTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(login.status_code, 200)
                 self.assertEqual((await client.get(f"{ROUTE}/mikrotik")).status_code, 403)
+                self.assertEqual((await client.get(LISTENERS_ROUTE)).status_code, 403)
                 self.assertEqual((await client.patch(
                     f"{ROUTE}/mikrotik/tcp/8443", headers=headers, json={"state": "open"},
                 )).status_code, 403)
                 self.assertEqual(service.mock_calls, [])
+                listeners.assert_not_called()
+
+    async def test_admin_reads_vps_listeners_without_the_broker(self) -> None:
+        inventory = VpsListenerList(
+            ports=[VpsListener(protocol="tcp", port=443, scope="network")], truncated=False,
+        )
+        async with api_client() as client:
+            await login_admin(client)
+            with (
+                patch.object(app.state, "firewall", Mock()) as service,
+                patch("routes.firewall.list_vps_listeners", return_value=inventory) as listeners,
+            ):
+                response = await client.get(LISTENERS_ROUTE)
+            listeners.assert_called_once_with()
+            self.assertEqual(service.mock_calls, [])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["cache-control"], "private, no-store")
+        self.assertEqual(response.json(), {
+            "ports": [{"protocol": "tcp", "port": 443, "scope": "network"}],
+            "truncated": False,
+        })
+
+    async def test_unreadable_listener_inventory_is_not_reported_as_empty(self) -> None:
+        async with api_client() as client:
+            await login_admin(client)
+            with patch("routes.firewall.list_vps_listeners", side_effect=VpsListenersUnavailable):
+                response = await client.get(LISTENERS_ROUTE)
+        self.assertEqual(response.status_code, 503)
 
     async def test_disabled_control_does_not_contact_broker(self) -> None:
         async with api_client() as client:

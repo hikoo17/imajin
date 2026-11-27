@@ -1,4 +1,4 @@
-"""Admin firewall-control request and response types."""
+"""Admin port inventory and firewall-control request and response types."""
 
 from ipaddress import IPv4Network
 from typing import Annotated, Literal
@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 FirewallTarget = Literal["vps", "mikrotik"]
 PortProtocol = Literal["tcp", "udp"]
 DesiredPortState = Literal["open", "closed"]
+MAX_VPS_LISTENERS = 64
 
 
 class FirewallPort(BaseModel):
@@ -41,3 +42,14 @@ class FirewallPortChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     state: DesiredPortState
+
+
+class VpsListener(BaseModel):
+    protocol: PortProtocol
+    port: Annotated[int, Field(ge=1, le=65535)]
+    scope: Literal["network", "loopback"]
+
+
+class VpsListenerList(BaseModel):
+    ports: list[VpsListener] = Field(max_length=MAX_VPS_LISTENERS)
+    truncated: bool

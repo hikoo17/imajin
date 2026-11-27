@@ -1,6 +1,6 @@
 # Web firewall controls
 
-Admins can inspect selected inbound **IPv4 TCP/UDP** allow rules and open or close
+Admins can inspect selected inbound **IPv4 TCP/UDP** allow rules and toggle
 preapproved rules in the **Firewall ports** panel on VPS Monitoring and Network
 Monitoring. `pegawai` accounts keep their read-only monitoring access. This
 optional feature is off by default and does not depend on AWS IoT.
@@ -13,9 +13,13 @@ reports rule status, not whether a service is listening or reachable. The
 read-only inventory summarizes up to 64 matching active rules from UFW's IPv4
 user input chain or RouterOS IPv4 input. It does not evaluate rule ordering or
 every condition. A rule with no port filter can also admit traffic to existing
-services. The Network Monitoring service list is separate from firewall rules.
-It does not change existing connections, cloud firewalls, Docker-published
-ports, IPv6, forwarding, NAT, or RouterOS `/ip service` settings.
+services. Neither monitoring page's **Management services** list is a firewall
+inventory. The VPS list is admin-only and reads local TCP listeners and
+unconnected UDP bindings (IPv4 and IPv6, including loopback) in the backend's
+network namespace without the broker; socket presence does not prove external
+reachability. Firewall control does not change existing connections, cloud
+firewalls, Docker-published ports, IPv6, forwarding, NAT, or RouterOS `/ip service`
+settings.
 
 ## Configure the allowlist
 

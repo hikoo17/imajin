@@ -22,6 +22,7 @@ import AccountMenu from '../components/AccountMenu.vue'
 import ChatSidebar from '../components/ChatSidebar.vue'
 import FirewallPortsPanel from '../components/FirewallPortsPanel.vue'
 import MobileBrandMark from '../components/MobileBrandMark.vue'
+import VpsManagementServicesPanel from '../components/VpsManagementServicesPanel.vue'
 import VpsMetricsChart from '../components/VpsMetricsChart.vue'
 import { getVpsMetricsHistory, getVpsOverview } from '../services/api'
 import { resourceHealth, statusDot, statusSurface, statusText } from '../utils/monitoringStatus'
@@ -372,7 +373,10 @@ onBeforeUnmount(() => window.clearInterval(refreshTimer))
           </article>
         </section>
 
-        <FirewallPortsPanel v-if="currentUser?.role === 'admin'" target="vps" />
+        <div v-if="currentUser?.role === 'admin'" class="mt-4 grid items-start gap-4 xl:grid-cols-2">
+          <FirewallPortsPanel target="vps" />
+          <VpsManagementServicesPanel />
+        </div>
 
         <section class="mt-4">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-3">

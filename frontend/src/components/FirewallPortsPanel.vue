@@ -1,6 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { RefreshCw, Shield } from '@lucide/vue'
+import { LoaderCircle, RefreshCw, Shield } from '@lucide/vue'
 import { getFirewallPorts, setFirewallPort } from '../services/api'
 import { statusSurface } from '../utils/monitoringStatus'
 import { confirmAction } from '../utils/sweetAlert'
@@ -19,8 +19,8 @@ const notice = ref('')
 let active = true
 
 const states = {
-  open: { label: 'Terbuka', tone: 'normal' },
-  closed: { label: 'Tertutup', tone: 'neutral' },
+  open: { label: 'Diizinkan', tone: 'normal' },
+  closed: { label: 'Izin nonaktif', tone: 'neutral' },
   unavailable: { label: 'Belum terverifikasi', tone: 'warning' },
 }
 
@@ -50,10 +50,10 @@ async function refresh() {
 }
 
 async function change(rule) {
-  if (loading.value || pending.value || rule.state === 'unavailable') return
+  if (!configured.value || loading.value || pending.value || rule.state === 'unavailable') return
   const opening = rule.state === 'closed'
   const device = props.target === 'vps' ? 'VPS' : 'MikroTik'
-  const action = opening ? 'Buka port' : 'Tutup port'
+  const action = opening ? 'Aktifkan izin' : 'Nonaktifkan izin'
   pending.value = key(rule)
   notice.value = ''
   let sent = false
@@ -90,14 +90,14 @@ onBeforeUnmount(() => { active = false })
 </script>
 
 <template>
-  <section class="monitoring-card mt-4 p-4 sm:p-5" :aria-labelledby="`firewall-ports-${target}`">
+  <section class="monitoring-card p-4 sm:p-5" :aria-labelledby="`firewall-ports-${target}`">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h3 :id="`firewall-ports-${target}`" class="flex items-center gap-2 text-sm font-semibold">
           <Shield :size="16" class="monitoring-muted" aria-hidden="true" /> Firewall ports
         </h3>
         <p class="monitoring-muted mt-1 text-xs leading-5">
-          Aturan izin masuk IPv4. Hanya aturan yang disetujui yang dapat diubah. Status aturan bukan hasil uji jangkauan port.
+          Sakelar hanya mengubah aturan izin masuk IPv4 yang disetujui, bukan layanan atau aturan lainnya.
         </p>
       </div>
       <button type="button" class="monitoring-control inline-flex h-9 items-center gap-2 rounded-xl px-3 text-[11px] font-semibold disabled:opacity-50"
@@ -119,13 +119,25 @@ onBeforeUnmount(() => { active = false })
           <p class="font-mono text-sm font-semibold">{{ label(rule) }}</p>
           <p class="monitoring-muted mt-1 text-xs">Sumber: {{ rule.source }}<template v-if="rule.interface"> · lewat {{ rule.interface }}</template></p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-3">
           <span class="rounded-lg border px-2 py-1 text-[11px] font-semibold" :class="statusSurface[states[rule.state].tone]">
             {{ states[rule.state].label }}
           </span>
-          <button v-if="rule.state !== 'unavailable'" type="button" class="monitoring-control h-9 rounded-xl px-3 text-[11px] font-semibold disabled:opacity-50"
-            :disabled="Boolean(pending)" :aria-label="`${rule.state === 'closed' ? 'Buka' : 'Tutup'} port ${label(rule)}`" @click="change(rule)">
-            {{ pending === key(rule) ? 'Menunggu…' : rule.state === 'closed' ? 'Buka port' : 'Tutup port' }}
+          <button
+            v-if="configured && rule.state !== 'unavailable'"
+            type="button"
+            role="switch"
+            :aria-label="`Izin masuk ${label(rule)} dari ${rule.source}`"
+            :aria-checked="rule.state === 'open'"
+            :aria-busy="pending === key(rule)"
+            :disabled="Boolean(pending)"
+            class="brand-focus relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60"
+            :class="rule.state === 'open' ? 'bg-emerald-600' : 'bg-zinc-500'"
+            @click="change(rule)"
+          >
+            <span aria-hidden="true" class="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white shadow-sm transition-transform" :class="rule.state === 'open' ? 'translate-x-5' : ''">
+              <LoaderCircle v-if="pending === key(rule)" :size="12" class="animate-spin text-zinc-700" />
+            </span>
           </button>
         </div>
       </li>
@@ -133,7 +145,7 @@ onBeforeUnmount(() => { active = false })
 
     <div v-if="!loading && inventory !== null" class="mt-4 border-t border-line pt-3">
       <h4 class="text-xs font-semibold">Izin aktif lainnya</h4>
-      <p class="monitoring-muted mt-1 text-xs">Hanya-baca. Aturan bisa memiliki batasan lain yang tidak ditampilkan.</p>
+      <p class="monitoring-muted mt-1 text-xs">Hanya-baca. Aturan ini bisa memiliki batasan lain. Izin firewall bukan jaminan port dapat diakses.</p>
       <ul v-if="inventory.length" class="mt-2 divide-y divide-line">
         <li v-for="rule in inventory" :key="inventoryKey(rule)" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
           <div>
