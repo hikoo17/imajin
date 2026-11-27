@@ -268,6 +268,14 @@ class RouterInventoryTests(unittest.TestCase):
         self.assertIn("-oStrictHostKeyChecking=yes", args)
         self.assertIn("-oUserKnownHostsFile=/credentials/router-known-hosts", args)
         self.assertEqual(args[-2:], ("vistra-monitor@10.11.200.2", ROUTER_INVENTORY_COMMAND))
+        self.assertNotIn(".id", args[-1])
+
+    def test_router_cli_errors_are_not_treated_as_an_empty_inventory(self):
+        with patch.dict("os.environ", {"CREDENTIALS_DIRECTORY": "/credentials"}), patch(
+            "firewall_broker._run", return_value="input does not match any value of value-name",
+        ):
+            with self.assertRaisesRegex(ControlError, "Invalid RouterOS SSH inventory response"):
+                handle_request({"target": "mikrotik", "op": "list"}, SSH_CONFIG)
 
     def test_cannot_use_read_only_ssh_for_writes(self):
         with patch("firewall_broker._run") as run:

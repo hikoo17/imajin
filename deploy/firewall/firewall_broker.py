@@ -33,12 +33,12 @@ PROTECTED_PORTS = {
     "mikrotik": {21, 22, 23, 67, 68, 80, 443, 8291, 8728, 8729, 51820},
 }
 ROUTER_FILTER_PATH = "/rest/ip/firewall/filter"
-ROUTER_FIELDS = (
-    ".id,comment,chain,action,protocol,dst-port,src-address,src-address-list,connection-state,disabled,dynamic,invalid"
-)
+ROUTER_INVENTORY_FIELDS = "chain,action,protocol,dst-port,src-address,src-address-list,connection-state,disabled,dynamic,invalid"
+ROUTER_FIELDS = f".id,comment,{ROUTER_INVENTORY_FIELDS}"
+# .id is a REST field, not a valid CLI proplist value-name.
 ROUTER_INVENTORY_COMMAND = (
     ':put [:serialize to=json value=[/ip firewall filter print as-value '
-    f'proplist={ROUTER_FIELDS} where chain=input and action=accept]]'
+    f'proplist={ROUTER_INVENTORY_FIELDS} where chain=input and action=accept]]'
 )
 
 
@@ -431,7 +431,10 @@ def _router_ssh_records(settings: object) -> list[dict]:
     )
     if len(output) > MAX_ROUTER_BYTES:
         raise ControlError("unavailable", "RouterOS inventory is too large")
-    return _router_records(json.loads(output))
+    try:
+        return _router_records(json.loads(output))
+    except (ValueError, RecursionError) as exc:
+        raise ControlError("unavailable", "Invalid RouterOS SSH inventory response") from exc
 
 
 def _target(target: str, config: dict) -> tuple[Ufw | RouterOs | None, list[PortRule]]:
