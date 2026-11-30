@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 import { Eye, EyeOff, Moon, Sun } from '@lucide/vue'
 import imajinLogo from '@imajin-logo'
-import imajinBackground from '../assets/imajin-background.png'
+import comicBackground from '../assets/comic-bg.webp'
 import { showAlert } from '../utils/sweetAlert'
 
 const props = defineProps({
@@ -51,7 +51,7 @@ watch(() => props.error, (error) => {
 <template>
   <main
     class="login-page relative flex h-full overflow-y-auto overscroll-y-none bg-brand-950 bg-cover bg-center bg-no-repeat text-copy"
-    :style="{ backgroundImage: `url(${imajinBackground})` }"
+    :style="{ backgroundImage: `url(${comicBackground})` }"
   >
     <button
       type="button"
