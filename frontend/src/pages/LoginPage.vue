@@ -64,7 +64,7 @@ watch(() => props.error, (error) => {
     </button>
 
     <section
-      class="login-card m-auto w-full max-w-sm rounded-2xl border border-t-4 border-line border-t-accent-400 bg-panel/60 p-6 shadow-soft backdrop-blur-[1px] sm:p-8"
+      class="login-card m-auto w-full max-w-sm rounded-2xl border border-t-4 border-line border-t-accent-400 bg-panel/50 p-6 text-ink-950 shadow-soft sm:p-8 dark:text-copy"
       aria-labelledby="login-heading"
     >
       <div class="text-center">
@@ -76,7 +76,7 @@ watch(() => props.error, (error) => {
           class="login-logo mx-auto block h-auto w-52 max-w-full object-contain"
         />
         <h1 id="login-heading" class="login-heading mt-5 text-xl font-semibold tracking-[-0.02em]">Good to see you again!</h1>
-        <p class="login-subtitle mt-2 text-sm text-copy dark:text-muted">Please enter your details.</p>
+        <p class="login-subtitle mt-2 text-sm">Please enter your details.</p>
       </div>
 
       <form class="login-form mt-7" novalidate @submit.prevent="submit">
@@ -129,9 +129,9 @@ watch(() => props.error, (error) => {
           {{ loading ? 'Signing in...' : 'Sign in' }}
         </button>
 
-        <p class="login-help mt-6 border-t border-line pt-5 text-center text-xs text-copy dark:text-muted">
+        <p class="login-help mt-6 border-t border-line pt-5 text-center text-xs">
           Having trouble signing in?
-          <span class="font-semibold text-brand-900 dark:text-brand-300">Contact administrator.</span>
+          <span class="font-semibold text-brand-950 dark:text-brand-200">Contact administrator.</span>
         </p>
       </form>
     </section>
