@@ -64,7 +64,7 @@ watch(() => props.error, (error) => {
     </button>
 
     <section
-      class="login-card m-auto w-full max-w-sm rounded-2xl border border-t-4 border-line border-t-accent-400 bg-panel p-6 shadow-soft sm:p-8"
+      class="login-card m-auto w-full max-w-sm rounded-2xl border border-t-4 border-line border-t-accent-400 bg-panel/85 p-6 shadow-soft backdrop-blur-sm sm:p-8"
       aria-labelledby="login-heading"
     >
       <div class="text-center">
