@@ -823,6 +823,10 @@ to bootstrap the HTTP-01 challenge before enabling the TLS template. Then set
 `FRONTEND_ORIGINS=https://43.157.224.59` and `AUTH_COOKIE_SECURE=true`.
 Trusted HTTPS is required for public-IP microphone access.
 
+If you use a Cloudflare domain, add its HTTPS origin to the same allowlist. See
+[Login through a Cloudflare domain](deploy/README.md#login-through-a-cloudflare-domain)
+for the configuration and restart steps.
+
 For a Python syntax check:
 
 ```powershell

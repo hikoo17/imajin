@@ -174,3 +174,33 @@ openssl s_client -connect 43.157.224.59:443 -servername 43.157.224.59 </dev/null
 
 Port 80 now serves only ACME challenges and redirects all other requests to the
 HTTPS IP URL.
+
+## Login through a Cloudflare domain
+
+If the dashboard loads through Cloudflare but login returns `403 Origin is not
+allowed`, FastAPI received a browser origin that is not in `FRONTEND_ORIGINS`.
+The public IP and the domain are separate origins even when they reach the same
+server. The setting also controls browser WebSocket access.
+
+Edit the live configuration with `sudoedit /etc/vistra/backend.env`. Add your
+domain to the existing `FRONTEND_ORIGINS` line. Keep the IP in the comma-separated
+list if you still want to log in through it:
+
+```dotenv
+FRONTEND_ORIGINS=https://dashboard.example.com,https://43.157.224.59
+AUTH_COOKIE_SECURE=true
+```
+
+Use the exact origin shown in the browser: scheme, hostname, and any non-default
+port. Do not include a path or a wildcard. List `www` and non-`www` hostnames
+separately if both serve the dashboard. Restart FastAPI to apply the change:
+
+```bash
+sudo systemctl restart vistra-backend
+```
+
+Open the domain over HTTPS and sign in again; the IP address's session cookie
+does not carry over to the domain. No frontend rebuild is needed. If the domain
+does not load over HTTPS at all, check that Nginx serves the hostname with a
+matching origin certificate for Cloudflare's **Full (strict)** mode. The IP-only
+certificate in the template does not cover the domain.
