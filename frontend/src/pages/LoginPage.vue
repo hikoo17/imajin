@@ -132,7 +132,10 @@ watch(() => props.error, (error) => {
         <p class="mt-6 border-t border-line pt-5 text-center text-xs">
           Having trouble signing in?
           <a
-            href="mailto:keyzazakiarkana08@gmail.com"
+            href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=keyzazakiarkana08%40gmail.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Contact administrator in Gmail (opens in a new tab)"
             class="brand-focus rounded-sm font-semibold text-brand-950 underline underline-offset-2 dark:text-brand-200"
           >Contact administrator.</a>
         </p>
