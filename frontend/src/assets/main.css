@@ -13,7 +13,7 @@
   }
 
   .monitoring-header {
-    @apply sticky top-0 z-20 flex h-[68px] shrink-0 items-center border-b border-t-[3px] border-line border-t-brand-600 bg-panel/95 px-3 backdrop-blur-xl dark:border-t-brand-400 sm:px-6 lg:px-8;
+    @apply sticky top-0 z-20 flex h-[68px] shrink-0 items-center border-b border-line bg-panel/95 px-3 backdrop-blur-xl sm:px-6 lg:px-8;
   }
 
   .navigation-backdrop {
@@ -64,6 +64,12 @@
   --imajin-chart-primary: theme('colors.brand.600');
   --imajin-chart-secondary: theme('colors.accent.700');
   --imajin-chart-neutral: theme('colors.zinc.500');
+  --spider-red: #b51f3b;
+  --spider-blue: #1e489c;
+  --spider-ink: #101a31;
+  --spider-trim: #315da7;
+  --spider-ribbon: linear-gradient(105deg, var(--spider-red) 0 59%, var(--spider-ink) 59% 60%, var(--spider-blue) 60% 96%, #8db7fb 96%);
+  --spider-web-art: url('./spider-web.svg');
   font-family:
     Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
@@ -85,6 +91,7 @@
   --imajin-chart-primary: theme('colors.brand.400');
   --imajin-chart-secondary: theme('colors.accent.400');
   --imajin-chart-neutral: theme('colors.zinc.400');
+  --spider-trim: #92b7fb;
 }
 
 .monitoring-shell {
@@ -100,7 +107,7 @@
   --comic-shadow: #b77e78;
   --comic-dot: rgb(82 35 45 / 0.17);
   --comic-wash: 0.87;
-  --comic-tint: #f5d9af;
+  --comic-tint: #e3ecfd;
   background-image:
     radial-gradient(var(--comic-dot) 0.75px, transparent 0.9px),
     linear-gradient(170deg, rgb(var(--imajin-canvas) / var(--comic-wash)), rgb(var(--imajin-canvas) / 0.98)),
@@ -122,7 +129,7 @@
   --comic-shadow: #140c10;
   --comic-dot: rgb(255 232 195 / 0.14);
   --comic-wash: 0.84;
-  --comic-tint: #60353b;
+  --comic-tint: #272e50;
 }
 
 .monitoring-shell > aside {
@@ -131,9 +138,12 @@
 
 .monitoring-shell .monitoring-header {
   border-bottom: 2px solid var(--comic-border);
+  background: var(--spider-ribbon) top / 100% 3px no-repeat, rgb(var(--imajin-panel) / 0.95);
 }
 
 .monitoring-shell .brand-intro {
+  position: relative;
+  isolation: isolate;
   border: 2px solid var(--comic-ink);
   background-image:
     linear-gradient(90deg, rgb(var(--imajin-panel)), rgb(var(--imajin-panel) / 0.84) 55%, transparent),
@@ -141,6 +151,19 @@
   background-color: var(--comic-tint);
   background-size: auto, 7px 7px;
   box-shadow: 4px 4px 0 var(--comic-shadow);
+}
+
+.monitoring-shell .brand-intro::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: min(48%, 12rem);
+  border-radius: inherit;
+  background-color: var(--spider-trim);
+  mask: var(--spider-web-art) right -2rem top -3.25rem / 12rem no-repeat;
+  opacity: 0.2;
+  pointer-events: none;
 }
 
 .monitoring-shell :is(.dashboard-card, .monitoring-card) {
@@ -161,6 +184,13 @@
   background: theme('colors.brand.950') url('./comic-bg.webp') center / cover no-repeat;
 }
 
+.comic-cover .spider-stamp {
+  bottom: 0.625rem;
+  right: 0.875rem;
+  width: clamp(3.5rem, 14vw, 6.25rem);
+  transform: rotate(9deg);
+}
+
 @media (min-width: 48rem) {
   .comic-cover {
     border-right: 2px solid var(--comic-ink);
@@ -169,7 +199,7 @@
 }
 
 .comic-paper {
-  background-image: linear-gradient(130deg, transparent 52%, rgb(var(--imajin-inset) / 0.72));
+  background-image: linear-gradient(130deg, transparent 52%, color-mix(in srgb, var(--spider-trim) 14%, transparent));
 }
 
 .comic-title {
@@ -177,16 +207,52 @@
   letter-spacing: -0.045em;
 }
 
-.comic-sticker,
-.comic-mode-link[aria-current='page'] {
+.comic-sticker {
   border-radius: 0.375rem;
+  border: 1px solid theme('colors.brand.800');
   background-color: theme('colors.accent.300');
   color: theme('colors.brand.950');
+  box-shadow: 1px 2px 0 theme('colors.brand.800');
 }
 
-.comic-sticker {
-  border: 1px solid theme('colors.brand.800');
-  box-shadow: 1px 2px 0 theme('colors.brand.800');
+.comic-hermes-sticker,
+.comic-mode-link[aria-current='page'],
+.comic-mic-idle {
+  background-color: var(--spider-blue);
+  color: #fff;
+}
+
+.comic-hermes-sticker {
+  border-color: var(--spider-ink);
+  box-shadow: 1px 2px 0 var(--spider-red);
+}
+
+.spider-stamp {
+  height: auto;
+  filter: drop-shadow(2px 3px 0 rgb(16 26 49 / 0.6));
+  pointer-events: none;
+}
+
+.spider-emblem {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex-shrink: 0;
+  background-color: currentColor;
+  mask: url('./spider-icon.svg') center / contain no-repeat;
+}
+
+.comic-mic-web::before {
+  content: '';
+  position: absolute;
+  inset: -0.625rem;
+  background-color: var(--spider-trim);
+  mask: var(--spider-web-art) center / contain no-repeat;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.comic-mic-idle {
+  border-color: var(--spider-trim);
 }
 
 .comic-mode-link:not([aria-current]):hover,

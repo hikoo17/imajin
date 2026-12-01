@@ -204,7 +204,7 @@ onBeforeUnmount(stopTimer)
 
       <main class="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-5 text-center sm:px-8 lg:pb-8">
         <div class="comic-frame comic-paper my-auto flex w-full max-w-xl shrink-0 flex-col items-center px-4 pb-4 pt-5 sm:px-8 sm:pt-6">
-          <div class="relative mb-4 flex h-28 w-28 items-center justify-center sm:h-32 sm:w-32">
+          <div class="comic-mic-web relative mb-4 flex h-28 w-28 items-center justify-center sm:h-32 sm:w-32">
             <span
               v-if="isListening || isSpeaking"
               class="call-ring absolute inset-0 rounded-full border border-accent-600/60 dark:border-accent-400/55"
@@ -224,7 +224,7 @@ onBeforeUnmount(stopTimer)
                       ? 'border-brand-700 bg-brand-700 text-white'
                       : isProcessing
                         ? 'brand-accent border-accent-200 dark:border-accent-400/25'
-                        : 'border-line bg-panel text-brand-700 dark:text-brand-300'
+                         : 'comic-mic-idle'
               "
             >
               <AudioLines v-if="isSpeaking" :size="42" class="voice-audio-icon" :stroke-width="1.5" />
@@ -235,7 +235,9 @@ onBeforeUnmount(stopTimer)
             </div>
           </div>
 
-          <p class="comic-sticker px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em]">Hermes AI</p>
+          <p class="comic-sticker comic-hermes-sticker inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em]">
+            <span class="spider-emblem" aria-hidden="true" /> Hermes AI
+          </p>
           <h1 class="comic-title mt-2 text-3xl sm:text-4xl">Speak with Hermes</h1>
           <p class="mt-2 text-sm text-muted" aria-live="polite">{{ statusText }}</p>
           <span v-if="callActive" class="mt-1 font-mono text-[11px] text-muted" aria-label="Call duration">{{ formattedDuration }}</span>

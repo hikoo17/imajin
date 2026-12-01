@@ -1,0 +1,10 @@
+<!-- Adapted from with icons (MIT); see /comic-art-license.txt. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width=".22" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="rotate(15 12 12)">
+    <path d="M12 2v20M3.5 7l17 10m0-10-17 10"/>
+    <path id="rim" d="M12 2q3.25 4.25 8.5 5-2 5 0 10-5.25 .75-8.5 5-3.25-4.25-8.5-5 2-5 0-10 5.25-.75 8.5-5Z"/>
+    <use href="#rim" transform="translate(3.12 3.12) scale(.74)" stroke-width=".3"/>
+    <path d="M12 7q1.5 2.5 4.5 2.5-1.5 2.5 0 5-3 0-4.5 2.5-1.5-2.5-4.5-2.5 1.5-2.5 0-5 3 0 4.5-2.5Z"/>
+    <use href="#rim" transform="translate(9 9) scale(.25)" stroke-width=".88"/>
+  </g>
+</svg>

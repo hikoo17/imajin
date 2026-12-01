@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { Eye, EyeOff, Moon, Sun } from '@lucide/vue'
 import imajinLogo from '@imajin-logo'
 import comicBackground from '../assets/comic-bg.webp'
+import spiderStamp from '../assets/spider-mask-stamp.svg'
 import { showAlert } from '../utils/sweetAlert'
 
 const props = defineProps({
@@ -64,9 +65,10 @@ watch(() => props.error, (error) => {
     </button>
 
     <section
-      class="login-card m-auto w-full max-w-sm shrink-0 rounded-2xl border border-t-4 border-line border-t-accent-400 bg-panel/50 px-6 py-8 text-ink-950 shadow-soft sm:px-8 dark:text-copy"
+      class="login-card relative m-auto w-full max-w-sm shrink-0 rounded-2xl border-2 bg-panel/50 px-6 py-8 text-ink-950 sm:px-8 dark:text-copy"
       aria-labelledby="login-heading"
     >
+      <img :src="spiderStamp" alt="" width="96" height="96" class="login-stamp spider-stamp absolute" />
       <div class="text-center">
         <img
           :src="imajinLogo"
@@ -147,14 +149,56 @@ watch(() => props.error, (error) => {
 <style scoped>
 .login-page {
   --login-theme-top: max(1.5rem, env(safe-area-inset-top));
+  isolation: isolate;
   /* On narrow screens, leave room for the theme button above the card. */
   padding-block: calc(var(--login-theme-top) + 3.5rem) max(2rem, env(safe-area-inset-bottom));
   padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
 }
 
+.login-page::before,
+.login-page::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: min(35vw, 22rem);
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.login-page::before {
+  inset: 0 auto auto 0;
+  background-color: #d1e0ff;
+  mask: var(--spider-web-art) right bottom / 200% no-repeat;
+  opacity: 0.58;
+}
+
+.login-page::after {
+  inset: auto 0 0 auto;
+  background-color: #fff4df;
+  mask: var(--spider-web-art) left top / 200% no-repeat;
+  opacity: 0.43;
+}
+
 .login-theme {
+  z-index: 1;
   top: var(--login-theme-top);
   right: max(1.5rem, env(safe-area-inset-right));
+}
+
+.login-card {
+  border-color: var(--spider-ink);
+  background-image: var(--spider-ribbon);
+  background-position: top;
+  background-repeat: no-repeat;
+  background-size: 100% 4px;
+  box-shadow: 5px 6px 0 var(--spider-blue), 0 12px 36px rgb(16 26 49 / 0.3);
+}
+
+.login-stamp {
+  top: 0;
+  right: 0.75rem;
+  width: clamp(2.625rem, 10vw, 3.75rem);
+  transform: translateY(-35%) rotate(9deg);
 }
 
 @media (min-width: 40rem) {

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <defs>
+    <linearGradient id="red" x2=".25" y2="1">
+      <stop stop-color="#f85566"/>
+      <stop offset="1" stop-color="#b91938"/>
+    </linearGradient>
+    <path id="mask" d="M48 14c-16 0-26 11-26 27 0 18 11 36 26 41 15-5 26-23 26-41 0-16-10-27-26-27Z"/>
+    <clipPath id="face"><use href="#mask"/></clipPath>
+    <path id="lens" d="M28 32c4 5 9 8 16 12l1 9c-10 1-17-6-17-21Z"/>
+  </defs>
+  <path fill="#101a31" stroke="#fff4df" stroke-width="2.5" stroke-linejoin="round" d="m48 5 12 8 15-2 5 14 12 8-5 14 5 14-12 8-5 14-15-2-12 9-12-9-15 2-5-14-12-8 5-14-5-14 12-8 5-14 15 2Z"/>
+  <circle cx="48" cy="47" r="36" fill="#1c4597" stroke="#8db7fb" stroke-width="1.5"/>
+  <path d="m14 41 8 3m-7 10 8-2m59-11-8 3m7 10-8-2" fill="none" stroke="#b2d2ff" stroke-width="2" stroke-linecap="round"/>
+  <use href="#mask" fill="url(#red)" stroke="#101a31" stroke-width="3.5"/>
+  <g clip-path="url(#face)" fill="none" stroke="#67152d" stroke-width="1.6" stroke-linecap="round">
+    <path d="M48 14v68M28 20l20 21 20-21M22 33l26 8 26-8M23 59l25-18 25 18M32 75l16-34 16 34"/>
+    <path d="M25 28q8 3 11 0 6 1 12-5 6 6 12 5 3 3 11 0M25 62q8-1 13 2 4 1 10-2 6 3 10 2 5-3 13-2M33 73q8 4 15 1 7 3 15-1"/>
+  </g>
+  <g fill="#fff8ee" stroke="#101a31" stroke-width="3.6" stroke-linejoin="round">
+    <use href="#lens"/>
+    <use href="#lens" transform="translate(96 0) scale(-1 1)"/>
+  </g>
+</svg>
