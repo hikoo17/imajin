@@ -50,7 +50,7 @@ watch(() => props.error, (error) => {
 
 <template>
   <main
-    class="login-page relative flex h-full overflow-y-auto overscroll-y-none bg-brand-950 bg-cover bg-center bg-no-repeat text-copy"
+    class="login-page relative flex h-full max-w-[100dvw] flex-col overflow-y-auto overscroll-y-none bg-brand-950 bg-cover bg-center bg-no-repeat text-copy"
     :style="{ backgroundImage: `url(${comicBackground})` }"
   >
     <button
@@ -64,7 +64,7 @@ watch(() => props.error, (error) => {
     </button>
 
     <section
-      class="login-card m-auto w-full max-w-sm rounded-2xl border border-t-4 border-line border-t-accent-400 bg-panel/50 p-6 text-ink-950 shadow-soft sm:p-8 dark:text-copy"
+      class="login-card m-auto w-full max-w-sm shrink-0 rounded-2xl border border-t-4 border-line border-t-accent-400 bg-panel/50 px-6 py-8 text-ink-950 shadow-soft sm:px-8 dark:text-copy"
       aria-labelledby="login-heading"
     >
       <div class="text-center">
@@ -73,14 +73,14 @@ watch(() => props.error, (error) => {
           :alt="`${appName} logo`"
           width="397"
           height="132"
-          class="login-logo mx-auto block h-auto w-52 max-w-full object-contain"
+          class="mx-auto block h-auto w-52 max-w-full object-contain"
         />
-        <h1 id="login-heading" class="login-heading mt-5 text-xl font-semibold tracking-[-0.02em]">Good to see you again!</h1>
-        <p class="login-subtitle mt-2 text-sm">Please enter your details.</p>
+        <h1 id="login-heading" class="mt-5 text-xl font-semibold tracking-[-0.02em]">Good to see you again!</h1>
+        <p class="mt-2 text-sm">Please enter your details.</p>
       </div>
 
-      <form class="login-form mt-7" novalidate @submit.prevent="submit">
-        <div class="login-field">
+      <form class="mt-7" novalidate @submit.prevent="submit">
+        <div>
           <label for="login-username" class="text-xs font-semibold">Username</label>
           <input
             id="login-username"
@@ -90,14 +90,14 @@ watch(() => props.error, (error) => {
             autocomplete="username"
             required
             maxlength="64"
-            class="login-input login-field-control brand-focus mt-2 h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm placeholder:text-muted"
+            class="login-input brand-focus mt-2 h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm placeholder:text-muted"
             placeholder="Your username"
           />
         </div>
 
-        <div class="login-field mt-4">
+        <div class="mt-4">
           <label for="login-password" class="text-xs font-semibold">Password</label>
-          <div class="login-field-control relative mt-2">
+          <div class="relative mt-2">
             <input
               id="login-password"
               ref="passwordInput"
@@ -111,7 +111,7 @@ watch(() => props.error, (error) => {
             />
             <button
               type="button"
-              class="login-password-toggle brand-focus absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted transition hover:bg-inset hover:text-copy"
+              class="brand-focus absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted transition hover:bg-inset hover:text-copy"
               :aria-label="showPassword ? 'Hide password' : 'Show password'"
               @click="showPassword = !showPassword"
             >
@@ -124,14 +124,17 @@ watch(() => props.error, (error) => {
         <button
           type="submit"
           :disabled="loading"
-          class="login-submit brand-button mt-5 inline-flex h-11 w-full items-center justify-center rounded-xl text-sm font-semibold disabled:cursor-wait"
+          class="brand-button mt-5 inline-flex h-11 w-full items-center justify-center rounded-xl text-sm font-semibold disabled:cursor-wait"
         >
           {{ loading ? 'Signing in...' : 'Sign in' }}
         </button>
 
-        <p class="login-help mt-6 border-t border-line pt-5 text-center text-xs">
+        <p class="mt-6 border-t border-line pt-5 text-center text-xs">
           Having trouble signing in?
-          <span class="font-semibold text-brand-950 dark:text-brand-200">Contact administrator.</span>
+          <a
+            href="mailto:keyzazakiarkana08@gmail.com"
+            class="brand-focus rounded-sm font-semibold text-brand-950 underline underline-offset-2 dark:text-brand-200"
+          >Contact administrator.</a>
         </p>
       </form>
     </section>
@@ -140,24 +143,20 @@ watch(() => props.error, (error) => {
 
 <style scoped>
 .login-page {
-  --login-top: 5rem;
-  --login-bottom: 2rem;
-  --login-theme-inset: 1.5rem;
-  --login-padding-top: max(var(--login-top), env(safe-area-inset-top));
-  --login-padding-bottom: max(var(--login-bottom), env(safe-area-inset-bottom));
-  padding-block: var(--login-padding-top) var(--login-padding-bottom);
+  --login-theme-top: max(1.5rem, env(safe-area-inset-top));
+  /* On narrow screens, leave room for the theme button above the card. */
+  padding-block: calc(var(--login-theme-top) + 3.5rem) max(2rem, env(safe-area-inset-bottom));
   padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
 }
 
 .login-theme {
-  top: max(var(--login-theme-inset), env(safe-area-inset-top));
-  right: max(1rem, var(--login-theme-inset), env(safe-area-inset-right));
+  top: var(--login-theme-top);
+  right: max(1.5rem, env(safe-area-inset-right));
 }
 
 @media (min-width: 40rem) {
   .login-page {
-    --login-top: 4rem;
-    --login-bottom: 4rem;
+    padding-block: var(--login-theme-top) max(1.5rem, env(safe-area-inset-bottom));
   }
 }
 
@@ -165,99 +164,6 @@ watch(() => props.error, (error) => {
   /* Keep touch browsers from zooming the page when an input is focused. */
   .login-input {
     font-size: 1rem;
-  }
-}
-
-@media (max-height: 42rem) {
-  .login-page {
-    --login-top: 0.375rem;
-    --login-bottom: 0.375rem;
-    --login-theme-inset: clamp(0.625rem, 2.8dvh, 1rem);
-  }
-}
-
-@media (max-width: 34rem) and (max-height: 42rem) {
-  .login-page {
-    --login-top: calc(max(var(--login-theme-inset), env(safe-area-inset-top)) + 2.875rem);
-  }
-}
-
-@media (max-height: 38rem) {
-  /* Keep the original stack; spend less of a short screen on vertical spacing. */
-  .login-card {
-    --login-room: calc(100dvh - var(--login-padding-top) - var(--login-padding-bottom));
-    --login-gap: clamp(0.125rem, calc((var(--login-room) - 13rem) * 0.035), 0.5rem);
-    --login-control: clamp(1.875rem, calc(var(--login-room) * 0.13), 2.75rem);
-    padding-block: var(--login-gap);
-    padding-inline: clamp(0.75rem, 4vw, 1.5rem);
-  }
-
-  .login-logo {
-    width: clamp(3.75rem, calc(var(--login-room) * 0.34), 13rem);
-  }
-
-  .login-heading {
-    margin-top: var(--login-gap);
-    font-size: clamp(1rem, calc(var(--login-room) * 0.04), 1.25rem);
-    line-height: 1.2;
-  }
-
-  .login-subtitle {
-    line-height: 1rem;
-  }
-
-  .login-form {
-    margin-top: calc(var(--login-gap) * 2);
-  }
-
-  .login-field label,
-  .login-input {
-    display: block;
-  }
-
-  .login-subtitle,
-  .login-field-control {
-    margin-top: calc(var(--login-gap) / 2);
-  }
-
-  .login-field + .login-field,
-  .login-submit,
-  .login-help {
-    margin-top: var(--login-gap);
-  }
-
-  .login-input,
-  .login-submit {
-    height: var(--login-control);
-  }
-
-  .login-submit {
-    display: flex;
-  }
-
-  .login-password-toggle {
-    height: min(2rem, var(--login-control));
-  }
-
-  .login-help {
-    padding-top: var(--login-gap);
-  }
-}
-
-@media (max-width: 34rem) and (max-height: 20rem) {
-  .login-page {
-    --login-top: calc(max(var(--login-theme-inset), env(safe-area-inset-top)) + 2.25rem);
-  }
-
-  .login-theme {
-    width: 2rem;
-    height: 2rem;
-  }
-}
-
-@media (max-height: 15rem), (max-width: 34rem) and (max-height: 19rem) {
-  .login-subtitle {
-    display: none;
   }
 }
 </style>
