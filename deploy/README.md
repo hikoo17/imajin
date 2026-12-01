@@ -33,8 +33,9 @@ Both modes prefer that model while Hermes lists it as available and free. If
 it leaves the catalog (or is marked unavailable), the next request using the
 default selects another available free model from the same provider, such as
 `stepfun/step-3.7-flash:free`. The default never switches to a paid model or
-replays a request already sent to Hermes. The model picker can refresh the
-catalog and still allows an administrator to choose a specific model manually.
+replays a request already sent to Hermes. If the cached catalog has no free
+models for this provider, Vistra refreshes it once to check for cold pricing data.
+Administrators can also refresh the picker or choose a specific model manually.
 Leave `HERMES_FREE_PROVIDER` empty to use the existing gateway default behavior.
 
 ## HTTPS on the public IP

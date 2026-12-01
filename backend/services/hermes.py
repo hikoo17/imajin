@@ -121,53 +121,61 @@ class HermesService:
             ):
                 return copy.deepcopy(self._model_catalog)
 
-            try:
-                response = await self._client.get(
-                    self.settings.model_options_url,
-                    headers=self._headers(),
-                    params={"refresh": "1"} if force_refresh else None,
-                )
-            except HermesNotConfiguredError:
-                raise
-            except httpx.TimeoutException as exc:
-                logger.warning("Hermes model discovery timed out")
-                raise HermesTimeoutError("Hermes model discovery timed out") from exc
-            except (httpx.ConnectError, httpx.NetworkError) as exc:
-                logger.warning(
-                    "Hermes model discovery connection failed: %s", type(exc).__name__
-                )
-                raise HermesUnavailableError("Hermes is unreachable") from exc
-            except httpx.HTTPError as exc:
-                logger.warning("Hermes model discovery transport failed: %s", type(exc).__name__)
-                raise HermesUnavailableError("Hermes model discovery failed") from exc
-
-            self._raise_for_status(response)
-            try:
-                raw_catalog = response.json()
-            except ValueError as exc:
-                raise HermesInvalidResponseError(
-                    "Hermes returned an invalid model catalog"
-                ) from exc
-            catalog = self._normalize_model_catalog(raw_catalog)
-            default_provider = self.settings.hermes_free_provider or None
-            default_model: str | None = self.settings.hermes_model
-            if default_provider:
-                free_models = [
-                    model["id"]
-                    for provider in catalog["providers"]
-                    if provider["id"] == default_provider
-                    for model in provider["models"]
-                    if model["free"]
-                ]
-                if default_model not in free_models:
-                    default_model = next(iter(free_models), None)
-            catalog["default_provider"] = default_provider
-            catalog["default_model"] = default_model
+            catalog = await self._fetch_model_catalog(force_refresh=force_refresh)
+            if (
+                not force_refresh
+                and catalog["default_provider"]
+                and catalog["default_model"] is None
+            ):
+                # Hermes can hide models until the provider pricing cache is populated.
+                catalog = await self._fetch_model_catalog(force_refresh=True)
             self._model_catalog = catalog
             self._model_catalog_expires_at = (
                 time.monotonic() + self.MODEL_CATALOG_TTL_SECONDS
             )
             return copy.deepcopy(catalog)
+
+    async def _fetch_model_catalog(self, *, force_refresh: bool) -> dict[str, Any]:
+        try:
+            response = await self._client.get(
+                self.settings.model_options_url,
+                headers=self._headers(),
+                params={"refresh": "1"} if force_refresh else None,
+            )
+        except httpx.TimeoutException as exc:
+            logger.warning("Hermes model discovery timed out")
+            raise HermesTimeoutError("Hermes model discovery timed out") from exc
+        except (httpx.ConnectError, httpx.NetworkError) as exc:
+            logger.warning(
+                "Hermes model discovery connection failed: %s", type(exc).__name__
+            )
+            raise HermesUnavailableError("Hermes is unreachable") from exc
+        except httpx.HTTPError as exc:
+            logger.warning("Hermes model discovery transport failed: %s", type(exc).__name__)
+            raise HermesUnavailableError("Hermes model discovery failed") from exc
+
+        self._raise_for_status(response)
+        try:
+            raw_catalog = response.json()
+        except ValueError as exc:
+            raise HermesInvalidResponseError("Hermes returned an invalid model catalog") from exc
+
+        default_provider = self.settings.hermes_free_provider or None
+        catalog = self._normalize_model_catalog(raw_catalog, allow_empty=bool(default_provider))
+        default_model: str | None = self.settings.hermes_model
+        if default_provider:
+            free_models = [
+                model["id"]
+                for provider in catalog["providers"]
+                if provider["id"] == default_provider
+                for model in provider["models"]
+                if model["free"]
+            ]
+            if default_model not in free_models:
+                default_model = free_models[0] if free_models else None
+        catalog["default_provider"] = default_provider
+        catalog["default_model"] = default_model
+        return catalog
 
     async def validate_model_selection(
         self,
@@ -445,7 +453,7 @@ class HermesService:
         return str(value or "").strip()[:limit]
 
     @classmethod
-    def _normalize_model_catalog(cls, payload: Any) -> dict[str, Any]:
+    def _normalize_model_catalog(cls, payload: Any, *, allow_empty: bool = False) -> dict[str, Any]:
         if not isinstance(payload, dict) or not isinstance(payload.get("providers"), list):
             raise HermesInvalidResponseError("Hermes returned an invalid model catalog")
 
@@ -536,7 +544,7 @@ class HermesService:
             )
 
         providers.sort(key=lambda item: (not item["current"], item["name"].lower()))
-        if not providers:
+        if not providers and not allow_empty:
             raise HermesInvalidResponseError(
                 "Hermes did not return any authenticated, available models"
             )

@@ -197,9 +197,43 @@ class HermesModelCatalogTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(events[0], {"type": "model", "provider": "nous", "model": fallback})
         self.assertEqual(events[1], {"type": "delta", "content": "Ready"})
 
+    async def test_cold_provider_catalog_is_refreshed_once_before_choosing_default(self) -> None:
+        preferred = "upstage/solar-mini4:free"
+        refresh_flags = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            self.assertEqual(request.url.path, "/api/model/options")
+            refresh = request.url.params.get("refresh")
+            refresh_flags.append(refresh)
+            return httpx.Response(
+                200,
+                json={
+                    "providers": [
+                        {
+                            "slug": "nous",
+                            "authenticated": True,
+                            "models": [preferred, "paid/model"],
+                            "unavailable_models": ["paid/model"] if refresh else [preferred, "paid/model"],
+                            "pricing": {preferred: {"free": True}} if refresh else {},
+                        }
+                    ]
+                },
+            )
+
+        service = HermesService(settings(free_provider="nous", model=preferred))
+        await service._client.aclose()
+        service._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        self.addAsyncCleanup(service.close)
+        self.assertEqual((await service.get_model_catalog())["default_model"], preferred)
+        self.assertEqual((await service.get_model_catalog())["default_model"], preferred)
+        self.assertEqual(refresh_flags, [None, "1"])
+
     async def test_no_free_default_does_not_send_to_a_paid_or_other_provider(self) -> None:
+        refresh_flags = []
+
         def handler(request: httpx.Request) -> httpx.Response:
             self.assertEqual(request.method, "GET", "No completion should be attempted")
+            refresh_flags.append(request.url.params.get("refresh"))
             return httpx.Response(
                 200,
                 json={
@@ -217,6 +251,7 @@ class HermesModelCatalogTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone((await service.get_model_catalog())["default_model"])
         with self.assertRaisesRegex(HermesModelNotAvailableError, "No free Hermes model"):
             await service.create_chat_completion([{"role": "user", "content": "Hello"}])
+        self.assertEqual(refresh_flags, [None, "1"])
 
     async def test_invalid_catalog_is_rejected(self) -> None:
         with self.assertRaises(HermesInvalidResponseError):
