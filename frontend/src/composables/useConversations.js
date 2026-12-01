@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 const STORAGE_KEY = 'hermes-chat-conversations-v1'
 const ACTIVE_KEY = 'hermes-chat-active-conversation-v1'
 
-function createId() {
+export function createId() {
   return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`
 }
 

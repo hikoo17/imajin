@@ -72,7 +72,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
   >
     <div
       v-if="message.role === 'user'"
-      class="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md border border-line bg-panel px-4 py-3 text-[15px] leading-6 text-copy shadow-sm sm:max-w-[76%]"
+      class="comic-frame comic-user-bubble max-w-[88%] whitespace-pre-wrap break-words px-4 py-3 text-[15px] leading-6 text-copy sm:max-w-[76%]"
     >
       {{ message.content }}
     </div>
@@ -95,7 +95,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
         </p>
         <div v-if="['loading', 'streaming'].includes(message.status)" aria-busy="true">
           <div
-            class="rounded-2xl border border-line bg-panel p-3.5 text-sm text-muted shadow-sm"
+            class="comic-frame p-3.5 text-sm text-muted"
           >
             <div class="flex items-center gap-2.5" aria-live="polite">
               <LoaderCircle :size="16" class="shrink-0 animate-spin text-brand-600 dark:text-brand-400" />
@@ -154,7 +154,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 
           <div
             v-if="message.content"
-            class="markdown-body mt-4"
+            class="comic-frame markdown-body mt-4 p-4 sm:p-5"
             @click="handleMarkdownClick"
             v-html="renderedContent"
           />
@@ -178,7 +178,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
         </div>
 
         <template v-else>
-          <div class="markdown-body" @click="handleMarkdownClick" v-html="renderedContent" />
+          <div class="comic-frame markdown-body p-4 sm:p-5" @click="handleMarkdownClick" v-html="renderedContent" />
           <button
             type="button"
             class="brand-focus mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs text-muted opacity-100 transition hover:bg-inset hover:text-copy focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"

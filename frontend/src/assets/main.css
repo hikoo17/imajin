@@ -87,6 +87,126 @@
   --imajin-chart-neutral: theme('colors.zinc.400');
 }
 
+.monitoring-shell {
+  --imajin-canvas: 251 238 224;
+  --imajin-panel: 255 249 237;
+  --imajin-inset: 246 230 213;
+  --imajin-line: 224 202 191;
+  --imajin-line-strong: 146 108 104;
+  --imajin-copy: 48 27 32;
+  --imajin-muted: 101 71 75;
+  --comic-ink: #52232d;
+  --comic-border: #94676b;
+  --comic-shadow: #b77e78;
+  --comic-dot: rgb(82 35 45 / 0.17);
+  --comic-wash: 0.87;
+  --comic-tint: #f5d9af;
+  background-image:
+    radial-gradient(var(--comic-dot) 0.75px, transparent 0.9px),
+    linear-gradient(170deg, rgb(var(--imajin-canvas) / var(--comic-wash)), rgb(var(--imajin-canvas) / 0.98)),
+    url('./comic-bg.webp');
+  background-size: 8px 8px, cover, cover;
+  background-position: center;
+}
+
+:root.dark .monitoring-shell {
+  --imajin-canvas: 29 19 24;
+  --imajin-panel: 41 28 33;
+  --imajin-inset: 53 33 40;
+  --imajin-line: 79 53 61;
+  --imajin-line-strong: 155 110 117;
+  --imajin-copy: 255 246 235;
+  --imajin-muted: 222 192 189;
+  --comic-ink: #be7880;
+  --comic-border: #885059;
+  --comic-shadow: #140c10;
+  --comic-dot: rgb(255 232 195 / 0.14);
+  --comic-wash: 0.84;
+  --comic-tint: #60353b;
+}
+
+.monitoring-shell > aside {
+  border-right-color: var(--comic-border);
+}
+
+.monitoring-shell .monitoring-header {
+  border-bottom: 2px solid var(--comic-border);
+}
+
+.monitoring-shell .brand-intro {
+  border: 2px solid var(--comic-ink);
+  background-image:
+    linear-gradient(90deg, rgb(var(--imajin-panel)), rgb(var(--imajin-panel) / 0.84) 55%, transparent),
+    radial-gradient(var(--comic-dot) 0.75px, transparent 0.9px);
+  background-color: var(--comic-tint);
+  background-size: auto, 7px 7px;
+  box-shadow: 4px 4px 0 var(--comic-shadow);
+}
+
+.monitoring-shell :is(.dashboard-card, .monitoring-card) {
+  border-color: var(--comic-border);
+  box-shadow: 3px 3px 0 var(--comic-shadow);
+}
+
+.comic-frame,
+.comic-mode-switch {
+  border: 2px solid var(--comic-ink);
+  border-radius: 1rem;
+  background-color: rgb(var(--imajin-panel));
+  box-shadow: 4px 4px 0 var(--comic-shadow);
+}
+
+.comic-cover {
+  border-bottom: 2px solid var(--comic-ink);
+  background: theme('colors.brand.950') url('./comic-bg.webp') center / cover no-repeat;
+}
+
+@media (min-width: 48rem) {
+  .comic-cover {
+    border-right: 2px solid var(--comic-ink);
+    border-bottom: 0;
+  }
+}
+
+.comic-paper {
+  background-image: linear-gradient(130deg, transparent 52%, rgb(var(--imajin-inset) / 0.72));
+}
+
+.comic-title {
+  font-weight: 850;
+  letter-spacing: -0.045em;
+}
+
+.comic-sticker,
+.comic-mode-link[aria-current='page'] {
+  border-radius: 0.375rem;
+  background-color: theme('colors.accent.300');
+  color: theme('colors.brand.950');
+}
+
+.comic-sticker {
+  border: 1px solid theme('colors.brand.800');
+  box-shadow: 1px 2px 0 theme('colors.brand.800');
+}
+
+.comic-mode-link:not([aria-current]):hover,
+.comic-user-bubble {
+  background-color: rgb(var(--imajin-inset));
+}
+
+.comic-user-bubble {
+  border-bottom-right-radius: 0.25rem;
+}
+
+.monitoring-shell .brand-button:not(:disabled) {
+  outline: 1px solid rgb(var(--imajin-line-strong));
+  box-shadow: 2px 2px 0 var(--comic-shadow);
+}
+
+.monitoring-shell .brand-button:focus-visible {
+  outline: 2px solid var(--imajin-focus);
+}
+
 * {
   box-sizing: border-box;
 }

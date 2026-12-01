@@ -13,8 +13,9 @@ import {
   Square,
   Sun,
 } from '@lucide/vue'
-import ChatSidebar from '../components/ChatSidebar.vue'
 import AccountMenu from '../components/AccountMenu.vue'
+import AssistantModeSwitch from '../components/AssistantModeSwitch.vue'
+import ChatSidebar from '../components/ChatSidebar.vue'
 import MobileBrandMark from '../components/MobileBrandMark.vue'
 import ModelSelector from '../components/ModelSelector.vue'
 
@@ -35,6 +36,8 @@ const props = defineProps({
   isSpeaking: Boolean,
   isMuted: Boolean,
   voiceError: { type: String, default: '' },
+  playbackError: { type: String, default: '' },
+  transcript: { type: String, default: '' },
   lastAssistantMessage: { type: String, default: '' },
   pendingApproval: { type: Object, default: null },
   currentUser: { type: Object, default: null },
@@ -102,7 +105,7 @@ const microphoneNotice = computed(() => {
     return { tone: 'amber', text: 'Mikrofon memerlukan HTTPS atau localhost. Browser tidak dapat memberi izin melalui HTTP biasa.' }
   }
   if (props.microphonePermission === 'unavailable') {
-    return { tone: 'amber', text: 'Akses mikrofon tidak tersedia. Periksa perangkat, browser, dan pengaturan privasi Windows.' }
+    return { tone: 'amber', text: 'Akses mikrofon tidak tersedia. Periksa perangkat dan pengaturan privasi browser.' }
   }
   return { tone: 'neutral', text: 'Tekan tombol mulai, lalu pilih Allow saat browser meminta izin mikrofon.' }
 })
@@ -131,7 +134,7 @@ onBeforeUnmount(stopTimer)
 </script>
 
 <template>
-  <div class="monitoring-shell min-h-[32rem]">
+  <div class="monitoring-shell">
     <Transition name="fade">
       <button
         v-if="mobileSidebarOpen"
@@ -170,7 +173,7 @@ onBeforeUnmount(stopTimer)
       <header class="monitoring-header">
         <MobileBrandMark :app-name="appName" class="mr-auto" @open-sidebar="$emit('open-sidebar')" />
         <div class="hidden min-w-0 flex-1 lg:block">
-          <p class="brand-kicker text-[10px]">Voice</p>
+          <p class="brand-kicker text-[10px]">Speak</p>
           <p class="mt-0.5 text-sm font-semibold">Hermes conversation</p>
         </div>
 
@@ -197,13 +200,11 @@ onBeforeUnmount(stopTimer)
 
       </header>
 
-      <main class="relative flex min-h-0 flex-1 flex-col items-center justify-start overflow-y-auto px-5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-8 text-center sm:px-8 lg:justify-center lg:pb-10">
-        <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-          <div class="call-ambient absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-200/60 blur-3xl dark:bg-accent-400/10" />
-        </div>
+      <AssistantModeSwitch mode="voice" />
 
-        <div class="relative z-10 flex w-full max-w-xl flex-col items-center">
-          <div class="relative mb-7 flex h-40 w-40 items-center justify-center sm:h-48 sm:w-48">
+      <main class="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-5 text-center sm:px-8 lg:pb-8">
+        <div class="comic-frame comic-paper my-auto flex w-full max-w-xl shrink-0 flex-col items-center px-4 pb-4 pt-5 sm:px-8 sm:pt-6">
+          <div class="relative mb-4 flex h-28 w-28 items-center justify-center sm:h-32 sm:w-32">
             <span
               v-if="isListening || isSpeaking"
               class="call-ring absolute inset-0 rounded-full border border-accent-600/60 dark:border-accent-400/55"
@@ -213,7 +214,7 @@ onBeforeUnmount(stopTimer)
               class="call-ring call-ring-delayed absolute inset-3 rounded-full border border-accent-600/45 dark:border-accent-400/40"
             />
             <div
-              class="relative flex h-28 w-28 items-center justify-center rounded-full border shadow-panel transition sm:h-32 sm:w-32"
+              class="relative flex h-20 w-20 items-center justify-center rounded-full border-2 shadow-panel transition sm:h-24 sm:w-24"
               :class="
                 voiceError
                   ? 'border-red-200 bg-red-50 text-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300'
@@ -234,11 +235,12 @@ onBeforeUnmount(stopTimer)
             </div>
           </div>
 
-          <p class="brand-kicker text-[11px]">Hermes AI</p>
-          <h1 class="mt-2 text-2xl font-semibold tracking-[-0.025em] sm:text-[2rem]">Voice workspace</h1>
+          <p class="comic-sticker px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.12em]">Hermes AI</p>
+          <h1 class="comic-title mt-2 text-3xl sm:text-4xl">Speak with Hermes</h1>
           <p class="mt-2 text-sm text-muted" aria-live="polite">{{ statusText }}</p>
+          <span v-if="callActive" class="mt-1 font-mono text-[11px] text-muted" aria-label="Call duration">{{ formattedDuration }}</span>
 
-          <div v-if="callActive && !voiceError" class="mt-5 flex h-8 items-center justify-center gap-1" aria-hidden="true">
+          <div v-if="callActive && !voiceError" class="mt-2 flex h-7 items-center justify-center gap-1" aria-hidden="true">
             <span
               v-for="index in 7"
               :key="index"
@@ -248,8 +250,19 @@ onBeforeUnmount(stopTimer)
             />
           </div>
 
-        <p v-if="callActive && !ttsSupported && !voiceError" class="mt-3 text-xs text-amber-700 dark:text-amber-300">
-          Audio playback is unavailable. Return to text chat to read the response.
+        <dl v-if="callActive && (transcript || lastAssistantMessage)" class="mt-3 w-full space-y-2 text-left text-sm">
+          <div v-if="transcript" class="rounded-xl border border-line bg-inset px-3 py-2.5">
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-muted">You</dt>
+            <dd class="mt-1 max-h-28 overflow-auto whitespace-pre-wrap break-words">{{ transcript }}</dd>
+          </div>
+          <div v-if="lastAssistantMessage" class="rounded-xl border border-line bg-panel px-3 py-2.5">
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-muted">Hermes</dt>
+            <dd class="mt-1 max-h-36 overflow-auto whitespace-pre-wrap break-words" aria-live="polite">{{ lastAssistantMessage }}</dd>
+          </div>
+        </dl>
+
+        <p v-if="callActive && (playbackError || !ttsSupported)" class="mt-3 text-xs text-amber-800 dark:text-amber-300" role="status">
+          {{ !ttsSupported ? 'Audio playback is unavailable in this browser. You can still read the reply here.' : 'Audio did not play. Try Replay or read the reply above.' }}
         </p>
 
         <div
@@ -313,11 +326,11 @@ onBeforeUnmount(stopTimer)
           <span>{{ microphoneNotice.text }}</span>
         </div>
 
-        <div class="mt-7 flex min-h-20 items-center justify-center gap-5">
+        <div class="mt-4 flex min-h-20 items-center justify-center gap-5">
           <button
             v-if="!callActive"
             type="button"
-            :disabled="!voiceSupported || microphonePermissionPending"
+            :disabled="!voiceSupported || microphonePermissionPending || isProcessing"
             class="brand-button inline-flex h-14 items-center gap-2.5 rounded-full px-7 text-sm font-semibold shadow-lift disabled:cursor-not-allowed disabled:shadow-none"
             @click="$emit('start-call')"
           >
@@ -368,7 +381,7 @@ onBeforeUnmount(stopTimer)
               <button
                 v-else
                 type="button"
-                :disabled="!lastAssistantMessage || !ttsSupported"
+                :disabled="!lastAssistantMessage || !ttsSupported || isProcessing"
                 class="monitoring-control inline-flex h-12 w-12 items-center justify-center rounded-full shadow-sm transition hover:bg-inset disabled:cursor-not-allowed disabled:opacity-40"
                 aria-label="Replay last response"
                 @click="$emit('replay')"

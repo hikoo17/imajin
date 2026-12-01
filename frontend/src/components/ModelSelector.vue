@@ -20,7 +20,7 @@ function optionKey(provider, model) {
 }
 
 function isFreeModel(model) {
-  return model?.free === true || /(?::free|-free)$/i.test(model?.id || '')
+  return model?.free ?? /(?::free|-free)$/i.test(model?.id || '')
 }
 
 function providerHasFreeModels(provider) {
@@ -75,6 +75,11 @@ const selectedKey = computed(() => {
 })
 
 const defaultLabel = computed(() => {
+  if (props.catalog?.default_provider) {
+    return props.catalog.default_model
+      ? `Default · ${props.catalog.default_model} · FREE`
+      : 'Default · No free model available'
+  }
   const modelId = props.catalog?.active_model
   const provider = props.catalog?.providers?.find(
     (item) => item.id === props.catalog?.active_provider,

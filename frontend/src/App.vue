@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { AlertCircle, Info, LoaderCircle, X } from '@lucide/vue'
-import { useConversations } from './composables/useConversations'
+import { createId, useConversations } from './composables/useConversations'
 import { useIotDevice } from './composables/useIotDevice'
 import { usePageNavigation } from './composables/usePageNavigation'
 import { useSpeechRecognition } from './composables/useSpeechRecognition'
@@ -101,21 +101,21 @@ const replayableVoiceResponse = computed(
   () => voiceLastResponse.value || lastAssistantMessage.value,
 )
 const isAdmin = computed(() => currentUser.value?.role === 'admin')
+function modelLabel(provider, model) {
+  const name = modelCatalog.value?.providers?.find((item) => item.id === provider)?.name
+  return `${name || provider || 'Hermes'} · ${model}`
+}
+
 const selectedModelLabel = computed(() => {
-  if (modelSelection.value.provider && modelSelection.value.model) {
-    const provider = modelCatalog.value?.providers?.find(
-      (item) => item.id === modelSelection.value.provider,
-    )
-    return `${provider?.name || modelSelection.value.provider} · ${modelSelection.value.model}`
+  const { provider, model } = modelSelection.value
+  if (provider && model) return modelLabel(provider, model)
+  const catalog = modelCatalog.value
+  if (catalog?.default_provider) {
+    return catalog.default_model
+      ? `Default · ${modelLabel(catalog.default_provider, catalog.default_model)}`
+      : 'No free model available'
   }
-  const activeModel = modelCatalog.value?.active_model
-  const activeProvider = modelCatalog.value?.providers?.find(
-    (item) => item.id === modelCatalog.value?.active_provider,
-  )
-  if (activeModel) {
-    return `Default · ${activeProvider?.name || modelCatalog.value.active_provider || 'Hermes'} · ${activeModel}`
-  }
-  return 'Hermes default'
+  return catalog?.active_model ? `Default · ${modelLabel(catalog.active_provider, catalog.active_model)}` : 'Hermes default'
 })
 
 const {
@@ -331,6 +331,7 @@ function endVoiceCall() {
   callActive.value = false
   callMuted.value = false
   callError.value = ''
+  voiceLastResponse.value = ''
   clearTtsError()
   clearSpeechError()
   clearRelistenTimer()
@@ -445,14 +446,13 @@ function beginVoiceListening() {
   clearRelistenTimer()
   callMuted.value = false
   callError.value = ''
-  clearTtsError()
   clearSpeechError()
   stopSpeaking()
   return startListening()
 }
 
 async function startVoiceCall() {
-  if (microphonePermissionPending.value) return
+  if (microphonePermissionPending.value || voiceIsProcessing.value) return
   const requestId = ++voiceStartRequest
   callError.value = ''
   clearTtsError()
@@ -466,7 +466,7 @@ async function startVoiceCall() {
   if (
     !permissionGranted ||
     requestId !== voiceStartRequest ||
-    currentPage.value !== 'voice'
+    currentPage.value !== 'voice' || voiceIsProcessing.value
   ) {
     return
   }
@@ -525,7 +525,6 @@ function replayLastResponse() {
   clearTtsError()
   clearSpeechError()
   abortListening()
-  callMuted.value = false
   speakResponse(replayableVoiceResponse.value, lastAssistantEntry.value?.id || 'iot-response')
 }
 
@@ -595,7 +594,7 @@ async function requestReply(
   conversationId,
   userMessageId,
   assistantMessageId,
-  { autoSpeak = false } = {},
+  { autoSpeak = false, requestId = assistantMessageId } = {},
 ) {
   const conversation = getConversation(conversationId)
   const userMessage = conversation?.messages.find((message) => message.id === userMessageId)
@@ -607,6 +606,9 @@ async function requestReply(
   const controller = new AbortController()
   controllers.set(assistantMessageId, { conversationId, controller })
   pendingConversationIds.add(conversationId)
+  const voiceRun = voiceStartRequest
+  const canSpeak = () => autoSpeak && voiceRun === voiceStartRequest && callActive.value &&
+    currentPage.value === 'voice' && activeConversationId.value === conversationId
   let resumeWithoutSpeech = false
   let finalReply = ''
   let streamFailure = ''
@@ -629,6 +631,13 @@ async function requestReply(
   }
 
   function handleStreamEvent(event) {
+    if (event.type === 'model') {
+      updateMessage(conversationId, assistantMessageId, {
+        modelLabel: `Default · ${modelLabel(event.provider, event.model)}`,
+      })
+      return
+    }
+
     if (event.type === 'delta') {
       finalReply += event.content || ''
       scheduleContentRender()
@@ -697,7 +706,7 @@ async function requestReply(
     await sendChatStream({
       message: userMessage.content,
       conversationId,
-      requestId: assistantMessageId,
+      requestId,
       history: historyBefore(conversation, userMessageId),
       model: assistantMessage.model,
       provider: assistantMessage.provider,
@@ -714,21 +723,26 @@ async function requestReply(
       progress: null,
       approval: null,
     })
-    if (autoSpeak && callActive.value && currentPage.value === 'voice') {
+    if (canSpeak()) {
       voiceLastResponse.value = finalReply
-      clearTranscript()
-      await nextTick()
       resumeWithoutSpeech = !speakResponse(finalReply, assistantMessageId)
     }
   } catch (error) {
     if (error.code === 'ERR_CANCELED') return
-    const message = error.message || 'The response failed. Please try again.'
+    let message = error.message || 'The response failed. Please try again.'
+    if (error.status === 422 && message === 'The selected Hermes model is no longer available') {
+      if (modelSelection.value.provider === assistantMessage.provider && modelSelection.value.model === assistantMessage.model) {
+        selectHermesModel(null, { notify: false })
+      }
+      refreshHermesModels()
+      message = 'That model is no longer available. Retry to use the current model selection.'
+    }
     updateMessage(conversationId, assistantMessageId, {
       content: '',
       status: 'error',
       error: message,
     })
-    if (autoSpeak && callActive.value) callError.value = message
+    if (canSpeak()) callError.value = message
     showToast(message)
   } finally {
     if (renderTimer) window.clearTimeout(renderTimer)
@@ -739,6 +753,14 @@ async function requestReply(
 }
 
 function sendMessage(text, { source = 'text' } = {}) {
+  text = text.trim()
+  if (!isAdmin.value || !text) return false
+  if (text.length > maxMessageLength.value) {
+    const message = `Keep your message under ${maxMessageLength.value.toLocaleString()} characters.`
+    if (source === 'voice') callError.value = message
+    else showToast(message)
+    return false
+  }
   const conversation = activeConversation.value || startNewConversation()
   if (pendingConversationIds.has(conversation.id)) return false
   if (isSpeaking.value) stopSpeaking()
@@ -784,9 +806,13 @@ function retryMessage(message) {
     progress: 'Mencoba kembali tugas...',
     activities: [],
     approval: null,
+    provider: modelSelection.value.provider,
+    model: modelSelection.value.model,
+    modelLabel: selectedModelLabel.value,
   })
   requestReply(conversation.id, userMessage.id, message.id, {
     autoSpeak: message.inputMode === 'voice',
+    requestId: createId(),
   })
 }
 
@@ -880,8 +906,8 @@ watch(isSpeaking, (speaking, wasSpeaking) => {
     queueVoiceListening()
   }
 })
-watch(currentPage, (page) => {
-  if (page !== 'voice' && callActive.value) endVoiceCall()
+watch(currentPage, (page, previousPage) => {
+  if (previousPage === 'voice' && page !== 'voice') endVoiceCall()
   enforcePageAccess()
 })
 watch(() => currentUser.value?.role, enforcePageAccess)
@@ -1137,6 +1163,8 @@ onBeforeUnmount(() => {
       :is-speaking="isSpeaking"
       :is-muted="callMuted"
       :voice-error="voiceError"
+      :playback-error="ttsSpeechError"
+      :transcript="voiceTranscript"
       :last-assistant-message="replayableVoiceResponse"
       :pending-approval="lastAssistantEntry?.approval || null"
       :current-user="currentUser"

@@ -19,6 +19,24 @@ Expected paths:
 /etc/vistra/backend.env       Runtime configuration and credentials
 ```
 
+## Free default for Chat and Speak
+
+The VPS uses the authenticated Nous Portal catalog. Set the following in
+`/etc/vistra/backend.env` and restart `vistra-backend`:
+
+```dotenv
+HERMES_FREE_PROVIDER=nous
+HERMES_MODEL=upstage/solar-mini4:free
+```
+
+Both modes prefer that model while Hermes lists it as available and free. If
+it leaves the catalog (or is marked unavailable), the next request using the
+default selects another available free model from the same provider, such as
+`stepfun/step-3.7-flash:free`. The default never switches to a paid model or
+replays a request already sent to Hermes. The model picker can refresh the
+catalog and still allows an administrator to choose a specific model manually.
+Leave `HERMES_FREE_PROVIDER` empty to use the existing gateway default behavior.
+
 ## HTTPS on the public IP
 
 The production Nginx template uses a trusted Let's Encrypt certificate for the

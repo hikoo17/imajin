@@ -149,7 +149,20 @@ class HermesService:
                     "Hermes returned an invalid model catalog"
                 ) from exc
             catalog = self._normalize_model_catalog(raw_catalog)
-            catalog["default_model"] = self.settings.hermes_model
+            default_provider = self.settings.hermes_free_provider or None
+            default_model: str | None = self.settings.hermes_model
+            if default_provider:
+                free_models = [
+                    model["id"]
+                    for provider in catalog["providers"]
+                    if provider["id"] == default_provider
+                    for model in provider["models"]
+                    if model["free"]
+                ]
+                if default_model not in free_models:
+                    default_model = next(iter(free_models), None)
+            catalog["default_provider"] = default_provider
+            catalog["default_model"] = default_model
             self._model_catalog = catalog
             self._model_catalog_expires_at = (
                 time.monotonic() + self.MODEL_CATALOG_TTL_SECONDS
@@ -179,6 +192,31 @@ class HermesService:
             "The selected Hermes model is no longer available"
         )
 
+    async def _completion_payload(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        stream: bool,
+        model: str | None,
+        provider: str | None,
+    ) -> dict[str, Any]:
+        await self.validate_model_selection(provider=provider, model=model)
+        if model is None and self.settings.hermes_free_provider:
+            catalog = await self.get_model_catalog()
+            provider, model = catalog["default_provider"], catalog["default_model"]
+            if model is None:
+                raise HermesModelNotAvailableError(
+                    "No free Hermes model is currently available. Refresh the model catalog and try again."
+                )
+        payload: dict[str, Any] = {
+            "model": model or self.settings.hermes_model,
+            "messages": messages,
+            "stream": stream,
+        }
+        if provider:
+            payload["provider"] = provider
+        return payload
+
     async def create_chat_completion(
         self,
         messages: list[dict[str, str]],
@@ -186,14 +224,9 @@ class HermesService:
         model: str | None = None,
         provider: str | None = None,
     ) -> str:
-        await self.validate_model_selection(provider=provider, model=model)
-        payload = {
-            "model": model or self.settings.hermes_model,
-            "messages": messages,
-            "stream": False,
-        }
-        if provider:
-            payload["provider"] = provider
+        payload = await self._completion_payload(
+            messages, stream=False, model=model, provider=provider
+        )
 
         try:
             response = await self._client.post(
@@ -244,14 +277,9 @@ class HermesService:
         provider: str | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         """Yield normalized events from Hermes' Chat Completions SSE stream."""
-        await self.validate_model_selection(provider=provider, model=model)
-        payload = {
-            "model": model or self.settings.hermes_model,
-            "messages": messages,
-            "stream": True,
-        }
-        if provider:
-            payload["provider"] = provider
+        payload = await self._completion_payload(
+            messages, stream=True, model=model, provider=provider
+        )
         headers = self._headers()
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key
@@ -264,6 +292,8 @@ class HermesService:
                 json=payload,
             ) as response:
                 self._raise_for_status(response)
+                if model is None and payload.get("provider"):
+                    yield {"type": "model", "model": payload["model"], "provider": payload["provider"]}
                 done_emitted = False
                 reasoning_started = False
 
@@ -453,7 +483,7 @@ class HermesService:
             models: list[dict[str, Any]] = []
             seen_models: set[str] = set()
             for raw_model in raw_models[:500]:
-                raw_model_is_free = False
+                raw_model_is_free = None
                 if isinstance(raw_model, dict):
                     model_value = (
                         raw_model.get("id")
@@ -461,7 +491,7 @@ class HermesService:
                         or raw_model.get("slug")
                         or raw_model.get("name")
                     )
-                    raw_model_is_free = raw_model.get("free") is True
+                    raw_model_is_free = raw_model.get("free")
                 else:
                     model_value = raw_model
                 model_id = cls._catalog_text(model_value, 200)
@@ -474,16 +504,15 @@ class HermesService:
                 model_pricing = pricing.get(model_id)
                 if not isinstance(model_pricing, dict):
                     model_pricing = {}
-                model_id_lower = model_id.lower()
+                is_free = model_pricing.get("free")
+                if not isinstance(is_free, bool):
+                    is_free = raw_model_is_free
+                if not isinstance(is_free, bool):
+                    is_free = model_id.lower().endswith((":free", "-free"))
                 models.append(
                     {
                         "id": model_id,
-                        "free": (
-                            raw_model_is_free
-                            or model_pricing.get("free") is True
-                            or model_id_lower.endswith(":free")
-                            or model_id_lower.endswith("-free")
-                        ),
+                        "free": is_free,
                         "reasoning": model_capabilities.get("reasoning") is True,
                         "fast": model_capabilities.get("fast") is True,
                         "can_disable_reasoning": model_capabilities.get(

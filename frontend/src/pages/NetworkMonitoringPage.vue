@@ -261,7 +261,13 @@ onBeforeUnmount(() => window.clearInterval(timer))
                 <thead class="monitoring-muted text-[10px] uppercase tracking-[0.1em]"><tr><th class="pb-2">Interface</th><th class="pb-2">{{ availability.tone === 'normal' ? 'Status' : 'Status terakhir' }}</th><th class="pb-2">RX</th><th class="pb-2">TX</th><th class="pb-2 text-right">Errors / Drops</th></tr></thead>
                 <tbody class="divide-y divide-line">
                   <tr v-for="item in overview.interfaces" :key="item.name">
-                    <td class="py-3 font-mono font-medium">{{ item.name }} <span class="monitoring-muted ml-1 font-sans text-[9px]">{{ item.type }}</span></td>
+                    <td class="py-3 pr-3 font-mono font-medium">
+                      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span>{{ item.name }}</span>
+                        <span v-if="item.name === 'ether1'" class="comic-sticker px-1.5 py-0.5 font-sans text-[9px] font-bold uppercase tracking-wide">Uplink</span>
+                        <span class="monitoring-muted font-sans text-[9px]">{{ item.type }}</span>
+                      </div>
+                    </td>
                     <td class="py-3"><span class="inline-flex items-center gap-1.5 text-[10px] font-semibold" :class="statusText[interfaceTone(item)]"><span class="h-1.5 w-1.5 rounded-full" :class="statusDot[interfaceTone(item)]" aria-hidden="true" />{{ item.disabled ? 'Disabled' : item.running ? 'Running' : 'Down' }}</span></td>
                     <td class="monitoring-muted py-3">{{ formatBytes(item.rx_bytes) }}</td><td class="monitoring-muted py-3">{{ formatBytes(item.tx_bytes) }}</td>
                     <td class="py-3 text-right font-medium">{{ item.rx_errors + item.tx_errors }} / {{ item.rx_drops + item.tx_drops + item.tx_queue_drops }}</td>

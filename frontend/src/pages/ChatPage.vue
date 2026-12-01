@@ -1,4 +1,5 @@
 <script setup>
+import AssistantModeSwitch from '../components/AssistantModeSwitch.vue'
 import ChatHeader from '../components/ChatHeader.vue'
 import ChatInput from '../components/ChatInput.vue'
 import ChatMessage from '../components/ChatMessage.vue'
@@ -101,6 +102,8 @@ defineEmits([
         @select-model="$emit('select-model', $event)"
         @refresh-models="$emit('refresh-models')"
       />
+
+      <AssistantModeSwitch mode="chat" />
 
       <section data-message-scroller class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <WelcomeScreen v-if="!activeConversation || activeConversation.messages.length === 0" />

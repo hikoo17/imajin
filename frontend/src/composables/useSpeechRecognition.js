@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 const ERROR_MESSAGES = {
-  'audio-capture': 'No microphone was found. Check your Windows audio input settings.',
+  'audio-capture': 'No microphone was found. Check your device audio input settings.',
   network: 'Voice recognition could not reach the browser speech service.',
   'no-speech': 'No speech was detected. Try again and speak clearly.',
   'not-allowed': 'Microphone access was denied. Allow it in your browser settings and retry.',
@@ -13,95 +13,13 @@ export function useSpeechRecognition({ language = 'id-ID', onFinal } = {}) {
   const isListening = ref(false)
   const transcript = ref('')
   const speechError = ref('')
-  const permissionRequested = ref(false)
   const microphonePermission = ref('unknown')
   const microphonePermissionPending = ref(false)
 
-  let recognition = null
+  let Recognition = null
+  let activeSession = null
   let permissionStatus = null
   let sessionCounter = 0
-  let activeSessionId = 0
-  let submittedSessionId = 0
-  let aborting = false
-  let submitOnEnd = false
-
-  function submitTranscript(text, sessionId) {
-    const normalized = text.trim()
-    if (!normalized || submittedSessionId === sessionId) return false
-
-    submittedSessionId = sessionId
-    submitOnEnd = false
-    transcript.value = normalized
-    isListening.value = false
-    onFinal?.({ text: normalized, sessionId })
-    return true
-  }
-
-  function initializeRecognition() {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
-    isSupported.value = Boolean(SpeechRecognition)
-    if (!SpeechRecognition) return
-
-    recognition = new SpeechRecognition()
-    recognition.lang = language
-    recognition.continuous = false
-    recognition.interimResults = true
-    recognition.maxAlternatives = 1
-
-    recognition.onstart = () => {
-      isListening.value = true
-      microphonePermission.value = 'granted'
-      speechError.value = ''
-    }
-
-    recognition.onresult = (event) => {
-      if (aborting) return
-
-      const finalParts = []
-      const interimParts = []
-      for (let index = 0; index < event.results.length; index += 1) {
-        const result = event.results[index]
-        const text = result?.[0]?.transcript?.trim()
-        if (!text) continue
-        if (result.isFinal) finalParts.push(text)
-        else interimParts.push(text)
-      }
-
-      transcript.value = [...finalParts, ...interimParts].join(' ').trim()
-
-      if (finalParts.length && submitTranscript(finalParts.join(' '), activeSessionId)) {
-        try {
-          recognition.stop()
-        } catch {
-          // The browser may already have ended this non-continuous session.
-        }
-      }
-    }
-
-    recognition.onerror = (event) => {
-      const code = event.error || 'unknown'
-      isListening.value = false
-      submitOnEnd = false
-
-      if (code === 'aborted' && aborting) return
-      if (code === 'not-allowed' || code === 'service-not-allowed') {
-        microphonePermission.value = 'denied'
-      } else if (code === 'audio-capture') {
-        microphonePermission.value = 'unavailable'
-      }
-      speechError.value = ERROR_MESSAGES[code] || 'Voice recognition failed. Please try again.'
-    }
-
-    recognition.onend = () => {
-      const shouldSubmit = !aborting && submitOnEnd
-      const sessionId = activeSessionId
-      isListening.value = false
-      aborting = false
-      submitOnEnd = false
-
-      if (shouldSubmit) submitTranscript(transcript.value, sessionId)
-    }
-  }
 
   async function initializeMicrophonePermission() {
     if (!window.isSecureContext) {
@@ -129,7 +47,6 @@ export function useSpeechRecognition({ language = 'id-ID', onFinal } = {}) {
   }
 
   async function requestMicrophonePermission() {
-    permissionRequested.value = true
     speechError.value = ''
 
     if (!isSupported.value) {
@@ -166,7 +83,7 @@ export function useSpeechRecognition({ language = 'id-ID', onFinal } = {}) {
         speechError.value = 'The microphone is unavailable or is being used by another application.'
       } else {
         microphonePermission.value = 'unavailable'
-        speechError.value = 'Could not access the microphone. Check your browser and Windows privacy settings.'
+        speechError.value = 'Could not access the microphone. Check your browser and device privacy settings.'
       }
       return false
     } finally {
@@ -175,29 +92,73 @@ export function useSpeechRecognition({ language = 'id-ID', onFinal } = {}) {
     }
   }
 
+  function finishSession(session) {
+    if (activeSession !== session) return false
+    activeSession = null
+    isListening.value = false
+    session.recognition.onstart = null
+    session.recognition.onresult = null
+    session.recognition.onerror = null
+    session.recognition.onend = null
+    return true
+  }
+
   function startListening() {
-    if (!isSupported.value || !recognition) {
+    if (!Recognition) {
       speechError.value = 'Voice recognition is not supported in this browser. Use text chat instead.'
       return false
     }
-    if (isListening.value) return false
+    if (activeSession) return false
 
-    sessionCounter += 1
-    activeSessionId = sessionCounter
-    aborting = false
-    submitOnEnd = true
     transcript.value = ''
     speechError.value = ''
-    permissionRequested.value = true
+    const recognition = new Recognition()
+    const session = { id: ++sessionCounter, recognition, finalText: '' }
+    activeSession = session
     recognition.lang = language
+    recognition.continuous = false
+    recognition.interimResults = true
+    recognition.maxAlternatives = 1
     isListening.value = true
+
+    recognition.onstart = () => {
+      if (activeSession === session) microphonePermission.value = 'granted'
+    }
+
+    recognition.onresult = (event) => {
+      if (activeSession !== session) return
+      const finalParts = []
+      const interimParts = []
+      for (const result of Array.from(event.results)) {
+        const text = result?.[0]?.transcript?.trim()
+        if (text) (result.isFinal ? finalParts : interimParts).push(text)
+      }
+      session.finalText = finalParts.join(' ')
+      transcript.value = [...finalParts, ...interimParts].join(' ')
+    }
+
+    recognition.onerror = ({ error }) => {
+      if (!finishSession(session)) return
+      if (error === 'not-allowed' || error === 'service-not-allowed') {
+        microphonePermission.value = 'denied'
+      } else if (error === 'audio-capture') {
+        microphonePermission.value = 'unavailable'
+      }
+      speechError.value = ERROR_MESSAGES[error] || 'Voice recognition failed. Please try again.'
+    }
+
+    recognition.onend = () => {
+      if (!finishSession(session)) return
+      transcript.value = session.finalText
+      if (session.finalText) onFinal?.({ text: session.finalText, sessionId: session.id })
+      else speechError.value = ERROR_MESSAGES['no-speech']
+    }
 
     try {
       recognition.start()
       return true
     } catch (error) {
-      isListening.value = false
-      submitOnEnd = false
+      finishSession(session)
       speechError.value =
         error?.name === 'InvalidStateError'
           ? 'A voice recognition session is already active.'
@@ -206,26 +167,14 @@ export function useSpeechRecognition({ language = 'id-ID', onFinal } = {}) {
     }
   }
 
-  function stopListening() {
-    if (!recognition || !isListening.value) return
-    submitOnEnd = true
-    try {
-      recognition.stop()
-    } catch {
-      isListening.value = false
-    }
-  }
-
   function abortListening({ clear = false } = {}) {
-    submitOnEnd = false
-    aborting = true
-    isListening.value = false
     if (clear) transcript.value = ''
-    if (!recognition) return
+    const session = activeSession
+    if (!session || !finishSession(session)) return
     try {
-      recognition.abort()
+      session.recognition.abort()
     } catch {
-      aborting = false
+      // The recognition engine may have ended just before abort was called.
     }
   }
 
@@ -238,18 +187,13 @@ export function useSpeechRecognition({ language = 'id-ID', onFinal } = {}) {
   }
 
   onMounted(() => {
-    initializeRecognition()
+    Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
+    isSupported.value = Boolean(Recognition)
     initializeMicrophonePermission()
   })
   onBeforeUnmount(() => {
     abortListening({ clear: true })
     if (permissionStatus) permissionStatus.onchange = null
-    if (recognition) {
-      recognition.onstart = null
-      recognition.onresult = null
-      recognition.onerror = null
-      recognition.onend = null
-    }
   })
 
   return {
@@ -257,12 +201,10 @@ export function useSpeechRecognition({ language = 'id-ID', onFinal } = {}) {
     isListening,
     transcript,
     speechError,
-    permissionRequested,
     microphonePermission,
     microphonePermissionPending,
     requestMicrophonePermission,
     startListening,
-    stopListening,
     abortListening,
     clearTranscript,
     clearSpeechError,

@@ -166,7 +166,8 @@ class ModelProviderResponse(BaseModel):
 
 
 class ModelCatalogResponse(BaseModel):
-    default_model: str
+    default_model: str | None
+    default_provider: str | None = None
     active_provider: str | None
     active_model: str | None
     providers: list[ModelProviderResponse]
@@ -401,6 +402,8 @@ async def chat(
             status_code=503,
             detail="Hermes is unreachable. Check the SSH tunnel and EC2 service.",
         ) from exc
+    except HermesModelNotAvailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except (HermesInvalidResponseError, HermesUpstreamError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 

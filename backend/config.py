@@ -256,6 +256,7 @@ class Settings:
     security_collector_stale_seconds: int
     max_message_length: int = 65_536
     max_history_messages: int = 100
+    hermes_free_provider: str = ""
 
     @property
     def chat_completions_url(self) -> str:
@@ -312,6 +313,7 @@ def get_settings() -> Settings:
         hermes_api_url=_api_url(),
         hermes_api_key=os.getenv("HERMES_API_KEY", "").strip(),
         hermes_model=os.getenv("HERMES_MODEL", "hermes-agent").strip() or "hermes-agent",
+        hermes_free_provider=os.getenv("HERMES_FREE_PROVIDER", "").strip().lower(),
         hermes_connect_timeout=_positive_float("HERMES_CONNECT_TIMEOUT", 5.0),
         hermes_request_timeout=_positive_float("HERMES_REQUEST_TIMEOUT", 180.0),
         frontend_origins=_frontend_origins(),
